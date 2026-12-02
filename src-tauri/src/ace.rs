@@ -1,10 +1,11 @@
 use crate::db;
-use crate::models::{Campaign, LoadRaceResult, Round};
+use crate::models::{Campaign, ImportResultSummary, LoadRaceResult, Round};
 use rusqlite::Connection;
-use serde_json::json;
+use serde_json::{json, Value};
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::time::SystemTime;
 
 pub fn ace_saved_games_dir() -> Option<PathBuf> {
     dirs::home_dir().map(|h| h.join("Saved Games").join("ACE"))
@@ -211,4 +212,170 @@ pub fn load_race(conn: &Connection, round_id: &str) -> Result<LoadRaceResult, St
             session_path: Some(session_path.display().to_string()),
         })
     }
+}
+
+pub fn import_latest_results(
+    conn: &Connection,
+    round_id: &str,
+) -> Result<ImportResultSummary, String> {
+    let Some(base) = ace_saved_games_dir() else {
+        return Ok(ImportResultSummary {
+            imported: false,
+            message: "Saved Games\\ACE not found.".into(),
+            race_position: None,
+        });
+    };
+
+    let results_dir = base.join("results");
+    let logs_dir = base.join("Logs");
+
+    let race_file = newest_matching(&results_dir, "race")
+        .or_else(|| newest_matching(&results_dir, "Race"))
+        .or_else(|| newest_json(&results_dir))
+        .or_else(|| newest_matching(&logs_dir, "race"));
+
+    let Some(path) = race_file else {
+        return Ok(ImportResultSummary {
+            imported: false,
+            message: format!(
+                "No ACE result files found under {} or {}.",
+                results_dir.display(),
+                logs_dir.display()
+            ),
+            race_position: None,
+        });
+    };
+
+    let text = fs::read_to_string(&path).map_err(|e| e.to_string())?;
+    let parsed: Value = serde_json::from_str(&text).unwrap_or(json!({ "raw": text }));
+
+    let race_position = extract_player_position(&parsed).unwrap_or(99);
+    let practice_best = extract_best_time(&parsed, "practice");
+    let quali_best = extract_best_time(&parsed, "qualif");
+
+    db::save_imported_race_result(
+        conn,
+        round_id,
+        race_position,
+        practice_best,
+        quali_best,
+        Some(text),
+    )?;
+
+    Ok(ImportResultSummary {
+        imported: true,
+        message: format!("Imported results from {}", path.display()),
+        race_position: Some(race_position),
+    })
+}
+
+fn newest_matching(dir: &Path, needle: &str) -> Option<PathBuf> {
+    if !dir.exists() {
+        return None;
+    }
+    let mut best: Option<(SystemTime, PathBuf)> = None;
+    let entries = fs::read_dir(dir).ok()?;
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.extension().and_then(|e| e.to_str()) != Some("json") {
+            continue;
+        }
+        let name = path.file_name()?.to_string_lossy().to_lowercase();
+        if !name.contains(&needle.to_lowercase()) {
+            continue;
+        }
+        let modified = entry.metadata().ok()?.modified().ok()?;
+        if best.as_ref().map(|(t, _)| modified > *t).unwrap_or(true) {
+            best = Some((modified, path));
+        }
+    }
+    best.map(|(_, p)| p)
+}
+
+fn newest_json(dir: &Path) -> Option<PathBuf> {
+    if !dir.exists() {
+        return None;
+    }
+    let mut best: Option<(SystemTime, PathBuf)> = None;
+    for entry in fs::read_dir(dir).ok()?.flatten() {
+        let path = entry.path();
+        if path.extension().and_then(|e| e.to_str()) != Some("json") {
+            continue;
+        }
+        let modified = entry.metadata().ok()?.modified().ok()?;
+        if best.as_ref().map(|(t, _)| modified > *t).unwrap_or(true) {
+            best = Some((modified, path));
+        }
+    }
+    best.map(|(_, p)| p)
+}
+
+fn extract_player_position(value: &Value) -> Option<i64> {
+    if let Some(pos) = value
+        .pointer("/players/0/racePosition")
+        .and_then(|v| v.as_i64())
+    {
+        return Some(pos);
+    }
+    if let Some(pos) = value
+        .pointer("/Players/0/RacePosition")
+        .and_then(|v| v.as_i64())
+    {
+        return Some(pos);
+    }
+    if let Some(arr) = value.get("Result").and_then(|v| v.as_array()) {
+        for (idx, row) in arr.iter().enumerate() {
+            let is_player = row
+                .get("IsPlayer")
+                .and_then(|v| v.as_bool())
+                .or_else(|| row.get("isPlayer").and_then(|v| v.as_bool()))
+                .unwrap_or(false);
+            if is_player {
+                return row
+                    .get("Position")
+                    .or_else(|| row.get("position"))
+                    .and_then(|v| v.as_i64())
+                    .or(Some(idx as i64 + 1));
+            }
+        }
+    }
+    if let Some(arr) = value.get("drivers").and_then(|v| v.as_array()) {
+        for (idx, row) in arr.iter().enumerate() {
+            let is_player = row
+                .get("isPlayer")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false);
+            if is_player {
+                return row
+                    .get("position")
+                    .and_then(|v| v.as_i64())
+                    .or(Some(idx as i64 + 1));
+            }
+        }
+    }
+    value
+        .get("position")
+        .and_then(|v| v.as_i64())
+        .or_else(|| value.get("RacePosition").and_then(|v| v.as_i64()))
+}
+
+fn extract_best_time(value: &Value, session_hint: &str) -> Option<i64> {
+    if let Some(obj) = value.as_object() {
+        for (k, v) in obj {
+            if k.to_lowercase().contains(session_hint) {
+                if let Some(ms) = v
+                    .get("bestLapMs")
+                    .or_else(|| v.get("BestLapMs"))
+                    .or_else(|| v.get("best_time_ms"))
+                    .and_then(|x| x.as_i64())
+                {
+                    return Some(ms);
+                }
+            }
+        }
+    }
+    value
+        .pointer("/timing/bestLapMs")
+        .and_then(|v| v.as_i64())
+        .or_else(|| value.get("bestLapMs").and_then(|v| v.as_i64()))
 }

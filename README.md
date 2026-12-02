@@ -6,7 +6,7 @@ Windows desktop campaign manager for **Assetto Corsa Evo**.
 
 - Tauri 2 + Rust
 - React + TypeScript + Vite
-- SQLite (from Phase 2)
+- SQLite
 
 Same stack on **Linux** or **Windows**. Campaign UI works on both. Load Race / ACE import need Windows with ACE installed.
 
@@ -24,24 +24,41 @@ npm install
 npm run tauri dev
 ```
 
-Frontend-only:
+Frontend-only (localStorage mock):
 
 ```bash
 npm run dev
 ```
 
-## Phases
+## Build Windows installer
+
+```powershell
+.\scripts\build-windows.ps1
+```
+
+Or:
+
+```bash
+npm run tauri build
+```
+
+Artifacts: `src-tauri/target/release/bundle/` (MSI + NSIS).
+
+## Features
 
 1. App shell
 2. Campaign / round persistence
 3. Unlocks, randomizer, manual stats
-4. Load Race (current)
-5. ACE result import + Windows packaging
+4. Load Race
+5. ACE result import + Windows packaging (current)
 
-See [docs/load-race.md](docs/load-race.md) for the session handoff format.
-
-## Data (Phase 2)
+## Data
 
 SQLite DB under the OS app data dir: `ACE Campaign/campaigns.sqlite`.
 
 Seed catalogs: `catalog/cars.json`, `catalog/tracks.json` (also embedded in Rust).
+
+## Load Race / import
+
+- Load Race writes session handoff under `%USERPROFILE%\Saved Games\ACE\ACE Campaign\` — see [docs/load-race.md](docs/load-race.md)
+- Import looks for the newest JSON under `Saved Games\ACE\results` (and `Logs`), applies unlock rules, and keeps manual override

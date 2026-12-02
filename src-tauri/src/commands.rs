@@ -96,3 +96,12 @@ pub fn load_race(state: State<'_, DbState>, round_id: String) -> Result<LoadRace
     let conn = state.conn.lock().map_err(|e| e.to_string())?;
     ace::load_race(&conn, &round_id)
 }
+
+#[tauri::command]
+pub fn import_ace_results(
+    state: State<'_, DbState>,
+    round_id: String,
+) -> Result<ImportResultSummary, String> {
+    let conn = state.conn.lock().map_err(|e| e.to_string())?;
+    ace::import_latest_results(&conn, &round_id)
+}

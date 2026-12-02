@@ -90,3 +90,9 @@ export interface LoadRaceResult {
   message: string;
   session_path?: string;
 }
+
+export interface ImportResultSummary {
+  imported: boolean;
+  message: string;
+  race_position?: number | null;
+}

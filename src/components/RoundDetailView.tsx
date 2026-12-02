@@ -120,6 +120,23 @@ export function RoundDetailView({
     }
   }
 
+  async function importResults() {
+    setBusy(true);
+    setError(null);
+    setMessage(null);
+    try {
+      const result = await api.importAceResults(roundId);
+      setMessage(result.message);
+      if (!result.imported) setError(result.message);
+      await refresh();
+      onChanged();
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   if (!detail) {
     return (
       <section className="panel">
@@ -164,6 +181,14 @@ export function RoundDetailView({
             onClick={loadRace}
           >
             Load Race
+          </button>
+          <button
+            className="btn btn-secondary"
+            type="button"
+            disabled={busy}
+            onClick={importResults}
+          >
+            Import ACE results
           </button>
           <button
             className="btn btn-secondary"

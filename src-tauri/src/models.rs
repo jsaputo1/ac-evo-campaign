@@ -111,3 +111,10 @@ pub struct LoadRaceResult {
     pub message: String,
     pub session_path: Option<String>,
 }
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ImportResultSummary {
+    pub imported: bool,
+    pub message: String,
+    pub race_position: Option<i64>,
+}

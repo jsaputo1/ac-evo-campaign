@@ -536,3 +536,39 @@ fn insert_session(
     .map_err(|e| e.to_string())?;
     Ok(id)
 }
+
+pub fn save_imported_race_result(
+    conn: &Connection,
+    round_id: &str,
+    race_position: i64,
+    practice_best_ms: Option<i64>,
+    qualifying_best_ms: Option<i64>,
+    raw_json: Option<String>,
+) -> Result<RoundDetail, String> {
+    save_manual_result(
+        conn,
+        ManualResultInput {
+            round_id: round_id.to_string(),
+            practice_best_ms,
+            qualifying_best_ms,
+            race_position,
+            race_laps: vec![],
+            force_unlock_next: false,
+        },
+    )?;
+
+    if let Some(raw) = raw_json {
+        conn.execute(
+            "UPDATE session_results SET raw_json = ?1
+             WHERE id = (
+               SELECT id FROM session_results
+               WHERE round_id = ?2 AND session_type = 'race'
+               ORDER BY created_at DESC LIMIT 1
+             )",
+            params![raw, round_id],
+        )
+        .map_err(|e| e.to_string())?;
+    }
+
+    get_round_detail(conn, round_id)
+}

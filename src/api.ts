@@ -4,6 +4,7 @@ import type {
   CatalogCar,
   CatalogTrack,
   CreateCampaignInput,
+  ImportResultSummary,
   LoadRaceResult,
   ManualResultInput,
   Round,
@@ -45,4 +46,6 @@ export const api = {
   setRoundUnlock: (roundId: string, unlockState: string) =>
     call<Round>("set_round_unlock", { roundId, unlockState }),
   loadRace: (roundId: string) => call<LoadRaceResult>("load_race", { roundId }),
+  importAceResults: (roundId: string) =>
+    call<ImportResultSummary>("import_ace_results", { roundId }),
 };

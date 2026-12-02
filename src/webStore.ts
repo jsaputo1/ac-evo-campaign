@@ -274,6 +274,13 @@ export const webStore = {
           message:
             "Browser preview: Load Race needs the Tauri app on Windows with ACE installed.",
         };
+      case "import_ace_results":
+        return {
+          imported: false,
+          message:
+            "Browser preview: ACE result import requires Windows + ACE result files.",
+          race_position: null,
+        };
       default:
         throw new Error(`Unknown command: ${cmd}`);
     }

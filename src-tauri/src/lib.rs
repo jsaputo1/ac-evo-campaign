@@ -30,6 +30,7 @@ pub fn run() {
             commands::force_unlock_round,
             commands::set_round_unlock,
             commands::load_race,
+            commands::import_ace_results,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
