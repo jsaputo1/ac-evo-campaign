@@ -1,5 +1,7 @@
 export type UnlockState = "locked" | "unlocked" | "completed";
 
+export type SessionType = "practice" | "qualifying" | "race";
+
 export interface CatalogCar {
   id: string;
   name: string;
@@ -38,6 +40,31 @@ export interface Round {
   car_class?: string;
 }
 
+export interface SessionResult {
+  id: string;
+  round_id: string;
+  session_type: SessionType;
+  best_time_ms: number | null;
+  position: number | null;
+  notes: string | null;
+  raw_json: string | null;
+  created_at: string;
+}
+
+export interface RaceLap {
+  id: string;
+  result_id: string;
+  lap_number: number;
+  time_ms: number;
+  valid: boolean;
+}
+
+export interface RoundDetail {
+  round: Round;
+  results: SessionResult[];
+  race_laps: RaceLap[];
+}
+
 export interface CreateCampaignInput {
   name: string;
   practice_minutes: number;
@@ -47,4 +74,13 @@ export interface CreateCampaignInput {
   opponent_count: number;
   one_make: boolean;
   rounds: Array<{ track_id: string; car_id: string }>;
+}
+
+export interface ManualResultInput {
+  round_id: string;
+  practice_best_ms: number | null;
+  qualifying_best_ms: number | null;
+  race_position: number;
+  race_laps: Array<{ lap_number: number; time_ms: number; valid: boolean }>;
+  force_unlock_next: boolean;
 }

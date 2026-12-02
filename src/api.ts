@@ -4,7 +4,9 @@ import type {
   CatalogCar,
   CatalogTrack,
   CreateCampaignInput,
+  ManualResultInput,
   Round,
+  RoundDetail,
 } from "./types";
 import { webStore } from "./webStore";
 
@@ -29,4 +31,16 @@ export const api = {
   deleteCampaign: (id: string) => call<void>("delete_campaign", { id }),
   listRounds: (campaignId: string) =>
     call<Round[]>("list_rounds", { campaignId }),
+  getRoundDetail: (roundId: string) =>
+    call<RoundDetail>("get_round_detail", { roundId }),
+  randomizeRounds: (count: number) =>
+    call<Array<{ track_id: string; car_id: string }>>("randomize_rounds", {
+      count,
+    }),
+  saveManualResult: (input: ManualResultInput) =>
+    call<RoundDetail>("save_manual_result", { input }),
+  forceUnlockRound: (roundId: string) =>
+    call<Round>("force_unlock_round", { roundId }),
+  setRoundUnlock: (roundId: string, unlockState: string) =>
+    call<Round>("set_round_unlock", { roundId, unlockState }),
 };

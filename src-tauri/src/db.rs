@@ -54,6 +54,23 @@ pub fn open_db() -> Result<Connection, String> {
             unlock_state TEXT NOT NULL,
             UNIQUE(campaign_id, round_index)
         );
+        CREATE TABLE IF NOT EXISTS session_results (
+            id TEXT PRIMARY KEY,
+            round_id TEXT NOT NULL REFERENCES rounds(id) ON DELETE CASCADE,
+            session_type TEXT NOT NULL,
+            best_time_ms INTEGER,
+            position INTEGER,
+            notes TEXT,
+            raw_json TEXT,
+            created_at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS race_laps (
+            id TEXT PRIMARY KEY,
+            result_id TEXT NOT NULL REFERENCES session_results(id) ON DELETE CASCADE,
+            lap_number INTEGER NOT NULL,
+            time_ms INTEGER NOT NULL,
+            valid INTEGER NOT NULL
+        );
         ",
     )
     .map_err(|e| e.to_string())?;
@@ -254,4 +271,268 @@ pub fn list_rounds(conn: &Connection, campaign_id: &str) -> Result<Vec<Round>, S
         .map_err(|e| e.to_string())?;
     rows.collect::<Result<Vec<_>, _>>()
         .map_err(|e| e.to_string())
+}
+
+pub fn get_round(conn: &Connection, round_id: &str) -> Result<Round, String> {
+    conn.query_row(
+        "SELECT r.id, r.campaign_id, r.round_index, r.track_id, r.car_id, r.unlock_state,
+                t.name, t.layout, c.name, c.class_name
+         FROM rounds r
+         JOIN catalog_tracks t ON t.id = r.track_id
+         JOIN catalog_cars c ON c.id = r.car_id
+         WHERE r.id = ?1",
+        params![round_id],
+        |r| {
+            Ok(Round {
+                id: r.get(0)?,
+                campaign_id: r.get(1)?,
+                round_index: r.get(2)?,
+                track_id: r.get(3)?,
+                car_id: r.get(4)?,
+                unlock_state: r.get(5)?,
+                track_name: r.get(6)?,
+                track_layout: r.get(7)?,
+                car_name: r.get(8)?,
+                car_class: r.get(9)?,
+            })
+        },
+    )
+    .map_err(|e| e.to_string())
+}
+
+pub fn get_round_detail(conn: &Connection, round_id: &str) -> Result<RoundDetail, String> {
+    let round = get_round(conn, round_id)?;
+    let mut stmt = conn
+        .prepare(
+            "SELECT id, round_id, session_type, best_time_ms, position, notes, raw_json, created_at
+             FROM session_results WHERE round_id = ?1 ORDER BY created_at ASC",
+        )
+        .map_err(|e| e.to_string())?;
+    let results = stmt
+        .query_map(params![round_id], |r| {
+            Ok(SessionResult {
+                id: r.get(0)?,
+                round_id: r.get(1)?,
+                session_type: r.get(2)?,
+                best_time_ms: r.get(3)?,
+                position: r.get(4)?,
+                notes: r.get(5)?,
+                raw_json: r.get(6)?,
+                created_at: r.get(7)?,
+            })
+        })
+        .map_err(|e| e.to_string())?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|e| e.to_string())?;
+
+    let race_result_id = results
+        .iter()
+        .rev()
+        .find(|r| r.session_type == "race")
+        .map(|r| r.id.clone());
+
+    let mut race_laps = Vec::new();
+    if let Some(result_id) = race_result_id {
+        let mut lap_stmt = conn
+            .prepare(
+                "SELECT id, result_id, lap_number, time_ms, valid
+                 FROM race_laps WHERE result_id = ?1 ORDER BY lap_number ASC",
+            )
+            .map_err(|e| e.to_string())?;
+        race_laps = lap_stmt
+            .query_map(params![result_id], |r| {
+                Ok(RaceLap {
+                    id: r.get(0)?,
+                    result_id: r.get(1)?,
+                    lap_number: r.get(2)?,
+                    time_ms: r.get(3)?,
+                    valid: r.get::<_, i64>(4)? != 0,
+                })
+            })
+            .map_err(|e| e.to_string())?
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|e| e.to_string())?;
+    }
+
+    Ok(RoundDetail {
+        round,
+        results,
+        race_laps,
+    })
+}
+
+pub fn set_round_unlock(
+    conn: &Connection,
+    round_id: &str,
+    unlock_state: &str,
+) -> Result<Round, String> {
+    if !matches!(unlock_state, "locked" | "unlocked" | "completed") {
+        return Err("Invalid unlock state".into());
+    }
+    conn.execute(
+        "UPDATE rounds SET unlock_state = ?1 WHERE id = ?2",
+        params![unlock_state, round_id],
+    )
+    .map_err(|e| e.to_string())?;
+    get_round(conn, round_id)
+}
+
+pub fn force_unlock_round(conn: &Connection, round_id: &str) -> Result<Round, String> {
+    let round = set_round_unlock(conn, round_id, "unlocked")?;
+    conn.execute(
+        "UPDATE rounds SET unlock_state = 'unlocked'
+         WHERE campaign_id = ?1 AND round_index = ?2 AND unlock_state = 'locked'",
+        params![round.campaign_id, round.round_index + 1],
+    )
+    .map_err(|e| e.to_string())?;
+    Ok(round)
+}
+
+pub fn randomize_rounds(conn: &Connection, count: usize) -> Result<Vec<RoundSeed>, String> {
+    if count == 0 {
+        return Err("Choose at least one round".into());
+    }
+    let cars = list_cars(conn)?;
+    let tracks = list_tracks(conn)?;
+    if cars.is_empty() || tracks.is_empty() {
+        return Err("Catalog is empty".into());
+    }
+
+    use std::collections::hash_map::DefaultHasher;
+    use std::hash::{Hash, Hasher};
+    let mut hasher = DefaultHasher::new();
+    Utc::now().timestamp_nanos_opt().unwrap_or(0).hash(&mut hasher);
+    let mut seed = hasher.finish();
+
+    let mut out = Vec::with_capacity(count);
+    for _ in 0..count {
+        seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1);
+        let track = &tracks[(seed as usize) % tracks.len()];
+        seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1);
+        let car = &cars[(seed as usize) % cars.len()];
+        out.push(RoundSeed {
+            track_id: track.id.clone(),
+            car_id: car.id.clone(),
+        });
+    }
+    Ok(out)
+}
+
+pub fn save_manual_result(
+    conn: &Connection,
+    input: ManualResultInput,
+) -> Result<RoundDetail, String> {
+    if input.race_position < 1 {
+        return Err("Race position must be at least 1".into());
+    }
+
+    let round = get_round(conn, &input.round_id)?;
+    if round.unlock_state == "locked" && !input.force_unlock_next {
+        return Err("Round is locked".into());
+    }
+
+    let now = Utc::now().to_rfc3339();
+    let tx = conn.unchecked_transaction().map_err(|e| e.to_string())?;
+
+    tx.execute(
+        "DELETE FROM race_laps WHERE result_id IN
+         (SELECT id FROM session_results WHERE round_id = ?1)",
+        params![input.round_id],
+    )
+    .map_err(|e| e.to_string())?;
+    tx.execute(
+        "DELETE FROM session_results WHERE round_id = ?1",
+        params![input.round_id],
+    )
+    .map_err(|e| e.to_string())?;
+
+    insert_session(
+        &tx,
+        &input.round_id,
+        "practice",
+        input.practice_best_ms,
+        None,
+        &now,
+    )?;
+    insert_session(
+        &tx,
+        &input.round_id,
+        "qualifying",
+        input.qualifying_best_ms,
+        None,
+        &now,
+    )?;
+    let race_id = insert_session(
+        &tx,
+        &input.round_id,
+        "race",
+        input
+            .race_laps
+            .iter()
+            .filter(|l| l.valid)
+            .map(|l| l.time_ms)
+            .min(),
+        Some(input.race_position),
+        &now,
+    )?;
+
+    for lap in &input.race_laps {
+        tx.execute(
+            "INSERT INTO race_laps (id, result_id, lap_number, time_ms, valid)
+             VALUES (?1, ?2, ?3, ?4, ?5)",
+            params![
+                Uuid::new_v4().to_string(),
+                race_id,
+                lap.lap_number,
+                lap.time_ms,
+                if lap.valid { 1 } else { 0 }
+            ],
+        )
+        .map_err(|e| e.to_string())?;
+    }
+
+    let completed = input.race_position <= 3 || input.force_unlock_next;
+    let state = if completed { "completed" } else { "unlocked" };
+    tx.execute(
+        "UPDATE rounds SET unlock_state = ?1 WHERE id = ?2",
+        params![state, input.round_id],
+    )
+    .map_err(|e| e.to_string())?;
+
+    if completed {
+        tx.execute(
+            "UPDATE rounds SET unlock_state = 'unlocked'
+             WHERE campaign_id = ?1 AND round_index = ?2 AND unlock_state = 'locked'",
+            params![round.campaign_id, round.round_index + 1],
+        )
+        .map_err(|e| e.to_string())?;
+    }
+
+    tx.execute(
+        "UPDATE campaigns SET updated_at = ?1 WHERE id = ?2",
+        params![now, round.campaign_id],
+    )
+    .map_err(|e| e.to_string())?;
+
+    tx.commit().map_err(|e| e.to_string())?;
+    get_round_detail(conn, &input.round_id)
+}
+
+fn insert_session(
+    tx: &rusqlite::Transaction<'_>,
+    round_id: &str,
+    session_type: &str,
+    best_time_ms: Option<i64>,
+    position: Option<i64>,
+    now: &str,
+) -> Result<String, String> {
+    let id = Uuid::new_v4().to_string();
+    tx.execute(
+        "INSERT INTO session_results
+         (id, round_id, session_type, best_time_ms, position, notes, raw_json, created_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, NULL, NULL, ?6)",
+        params![id, round_id, session_type, best_time_ms, position, now],
+    )
+    .map_err(|e| e.to_string())?;
+    Ok(id)
 }

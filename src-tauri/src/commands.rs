@@ -46,3 +46,46 @@ pub fn list_rounds(state: State<'_, DbState>, campaign_id: String) -> Result<Vec
     let conn = state.conn.lock().map_err(|e| e.to_string())?;
     db::list_rounds(&conn, &campaign_id)
 }
+
+#[tauri::command]
+pub fn get_round_detail(
+    state: State<'_, DbState>,
+    round_id: String,
+) -> Result<RoundDetail, String> {
+    let conn = state.conn.lock().map_err(|e| e.to_string())?;
+    db::get_round_detail(&conn, &round_id)
+}
+
+#[tauri::command]
+pub fn randomize_rounds(
+    state: State<'_, DbState>,
+    count: usize,
+) -> Result<Vec<RoundSeed>, String> {
+    let conn = state.conn.lock().map_err(|e| e.to_string())?;
+    db::randomize_rounds(&conn, count)
+}
+
+#[tauri::command]
+pub fn save_manual_result(
+    state: State<'_, DbState>,
+    input: ManualResultInput,
+) -> Result<RoundDetail, String> {
+    let conn = state.conn.lock().map_err(|e| e.to_string())?;
+    db::save_manual_result(&conn, input)
+}
+
+#[tauri::command]
+pub fn force_unlock_round(state: State<'_, DbState>, round_id: String) -> Result<Round, String> {
+    let conn = state.conn.lock().map_err(|e| e.to_string())?;
+    db::force_unlock_round(&conn, &round_id)
+}
+
+#[tauri::command]
+pub fn set_round_unlock(
+    state: State<'_, DbState>,
+    round_id: String,
+    unlock_state: String,
+) -> Result<Round, String> {
+    let conn = state.conn.lock().map_err(|e| e.to_string())?;
+    db::set_round_unlock(&conn, &round_id, &unlock_state)
+}

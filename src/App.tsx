@@ -1,13 +1,16 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "./api";
 import { CampaignWizard } from "./components/CampaignWizard";
+import { RoundDetailView } from "./components/RoundDetailView";
+import { unlockBadgeClass, unlockLabel } from "./lib/format";
 import type { Campaign, Round } from "./types";
 import "./styles.css";
 
 type View =
   | { name: "home" }
   | { name: "create" }
-  | { name: "campaign"; campaignId: string };
+  | { name: "campaign"; campaignId: string }
+  | { name: "round"; campaignId: string; roundId: string };
 
 export default function App() {
   const [view, setView] = useState<View>({ name: "home" });
@@ -35,7 +38,7 @@ export default function App() {
   }, [refreshCampaigns]);
 
   useEffect(() => {
-    if (view.name === "campaign") {
+    if (view.name === "campaign" || view.name === "round") {
       loadCampaign(view.campaignId).catch((e) => setError(String(e)));
     }
   }, [view, loadCampaign]);
@@ -106,7 +109,7 @@ export default function App() {
 
               {campaigns.length === 0 ? (
                 <div className="empty">
-                  No campaigns yet. Create one to get started.
+                  No campaigns yet. Create one or randomize a calendar.
                 </div>
               ) : (
                 <div className="list">
@@ -188,20 +191,40 @@ export default function App() {
                     <span className="muted">
                       {round.car_name} · {round.car_class}
                     </span>
-                    <span
-                      className={
-                        round.unlock_state === "unlocked"
-                          ? "badge badge-open"
-                          : "badge badge-locked"
+                    <span className={unlockBadgeClass(round.unlock_state)}>
+                      {unlockLabel(round.unlock_state)}
+                    </span>
+                  </div>
+                  <div className="row-actions">
+                    <button
+                      className="btn btn-primary"
+                      type="button"
+                      onClick={() =>
+                        setView({
+                          name: "round",
+                          campaignId: campaign.id,
+                          roundId: round.id,
+                        })
                       }
                     >
-                      {round.unlock_state === "unlocked" ? "Open" : "Locked"}
-                    </span>
+                      Open round
+                    </button>
                   </div>
                 </div>
               ))}
             </div>
           </section>
+        )}
+
+        {view.name === "round" && campaign && (
+          <RoundDetailView
+            campaign={campaign}
+            roundId={view.roundId}
+            onBack={() =>
+              setView({ name: "campaign", campaignId: view.campaignId })
+            }
+            onChanged={() => loadCampaign(view.campaignId)}
+          />
         )}
       </main>
     </div>

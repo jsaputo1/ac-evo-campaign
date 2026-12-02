@@ -23,6 +23,11 @@ pub fn run() {
             commands::create_campaign,
             commands::delete_campaign,
             commands::list_rounds,
+            commands::get_round_detail,
+            commands::randomize_rounds,
+            commands::save_manual_result,
+            commands::force_unlock_round,
+            commands::set_round_unlock,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

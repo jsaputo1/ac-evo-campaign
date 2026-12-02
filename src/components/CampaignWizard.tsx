@@ -27,6 +27,7 @@ export function CampaignWizard({
   const [rounds, setRounds] = useState<RoundDraft[]>([
     { track_id: "", car_id: "" },
   ]);
+  const [randomCount, setRandomCount] = useState(5);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -49,6 +50,16 @@ export function CampaignWizard({
     setRounds((prev) =>
       prev.map((r, i) => (i === index ? { ...r, ...patch } : r)),
     );
+  }
+
+  async function randomize() {
+    setError(null);
+    try {
+      const seeds = await api.randomizeRounds(randomCount);
+      setRounds(seeds);
+    } catch (e) {
+      setError(String(e));
+    }
   }
 
   async function submit() {
@@ -205,21 +216,39 @@ export function CampaignWizard({
                 Each round is Practice + Qualifying + Race.
               </p>
             </div>
-            <button
-              className="btn btn-secondary"
-              type="button"
-              onClick={() =>
-                setRounds((prev) => [
-                  ...prev,
-                  {
-                    track_id: tracks[0]?.id ?? "",
-                    car_id: cars[0]?.id ?? "",
-                  },
-                ])
-              }
-            >
-              Add round
-            </button>
+            <div className="row-actions">
+              <input
+                type="number"
+                min={1}
+                max={30}
+                value={randomCount}
+                onChange={(e) => setRandomCount(Number(e.target.value))}
+                style={{ width: 72 }}
+                aria-label="Random round count"
+              />
+              <button
+                className="btn btn-secondary"
+                type="button"
+                onClick={randomize}
+              >
+                Randomize
+              </button>
+              <button
+                className="btn btn-secondary"
+                type="button"
+                onClick={() =>
+                  setRounds((prev) => [
+                    ...prev,
+                    {
+                      track_id: tracks[0]?.id ?? "",
+                      car_id: cars[0]?.id ?? "",
+                    },
+                  ])
+                }
+              >
+                Add round
+              </button>
+            </div>
           </div>
 
           <div className="list">
