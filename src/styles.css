@@ -1,0 +1,139 @@
+:root {
+  --ink: #14181f;
+  --muted: #5b6575;
+  --paper: #f3f5f8;
+  --panel: #ffffff;
+  --line: #d5dbe6;
+  --signal: #d61f26;
+  --asphalt: #2a3140;
+  --shadow: 0 10px 30px rgba(20, 24, 31, 0.08);
+  --radius: 10px;
+  --font-display: "Barlow Condensed", "Arial Narrow", sans-serif;
+  --font-body: "Barlow", "Segoe UI", sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  min-height: 100%;
+}
+
+body {
+  color: var(--ink);
+  font-family: var(--font-body);
+  background:
+    linear-gradient(135deg, rgba(214, 31, 38, 0.05), transparent 40%),
+    repeating-linear-gradient(
+      -18deg,
+      transparent,
+      transparent 12px,
+      rgba(42, 49, 64, 0.035) 12px,
+      rgba(42, 49, 64, 0.035) 13px
+    ),
+    var(--paper);
+}
+
+h1,
+h2 {
+  font-family: var(--font-display);
+  letter-spacing: 0.02em;
+  margin: 0;
+}
+
+button {
+  font: inherit;
+  cursor: pointer;
+}
+
+.app-shell {
+  min-height: 100vh;
+  display: grid;
+  grid-template-rows: auto 1fr;
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.9rem 1.4rem;
+  background: var(--asphalt);
+  color: #fff;
+  border-bottom: 4px solid var(--signal);
+}
+
+.brand-mark {
+  font-family: var(--font-display);
+  font-size: 1.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  line-height: 1;
+}
+
+.brand-sub {
+  margin-top: 0.15rem;
+  font-size: 0.85rem;
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.content {
+  padding: 1.25rem;
+  max-width: 1200px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.hero-home {
+  display: grid;
+  gap: 0.6rem;
+  padding: 1.4rem 1.5rem;
+  border-radius: var(--radius);
+  background:
+    linear-gradient(115deg, rgba(20, 24, 31, 0.92), rgba(42, 49, 64, 0.85)),
+    radial-gradient(circle at 80% 20%, rgba(214, 31, 38, 0.45), transparent 45%);
+  color: #fff;
+  margin-bottom: 1rem;
+}
+
+.hero-home h1 {
+  font-size: clamp(2rem, 4vw, 2.8rem);
+  text-transform: uppercase;
+}
+
+.hero-home p {
+  margin: 0;
+  max-width: 40rem;
+  color: rgba(255, 255, 255, 0.82);
+}
+
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 1.1rem 1.2rem;
+}
+
+.panel-title {
+  font-size: 1.35rem;
+  margin-bottom: 0.35rem;
+}
+
+.panel-copy {
+  color: var(--muted);
+  margin: 0;
+}
+
+.empty {
+  margin-top: 1rem;
+  padding: 1.4rem;
+  border: 1px dashed var(--line);
+  border-radius: 8px;
+  color: var(--muted);
+  text-align: center;
+}
