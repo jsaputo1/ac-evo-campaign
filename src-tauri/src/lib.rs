@@ -1,7 +1,29 @@
+mod catalog;
+mod commands;
+mod db;
+mod models;
+
+use db::{open_db, DbState};
+use std::sync::Mutex;
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    let conn = open_db().expect("failed to open SQLite database");
+
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .manage(DbState {
+            conn: Mutex::new(conn),
+        })
+        .invoke_handler(tauri::generate_handler![
+            commands::list_cars,
+            commands::list_tracks,
+            commands::list_campaigns,
+            commands::get_campaign,
+            commands::create_campaign,
+            commands::delete_campaign,
+            commands::list_rounds,
+        ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

@@ -1,0 +1,17 @@
+[
+  { "id": "ferrari_296_gt3", "name": "Ferrari 296 GT3", "class_name": "GT3" },
+  { "id": "porsche_992_gt3_r", "name": "Porsche 992 GT3 R", "class_name": "GT3" },
+  { "id": "bmw_m4_gt3", "name": "BMW M4 GT3", "class_name": "GT3" },
+  { "id": "mercedes_amg_gt3_evo", "name": "Mercedes-AMG GT3 Evo", "class_name": "GT3" },
+  { "id": "lamborghini_huracan_gt3_evo2", "name": "Lamborghini Huracán GT3 Evo2", "class_name": "GT3" },
+  { "id": "mclaren_720s_gt3_evo", "name": "McLaren 720S GT3 Evo", "class_name": "GT3" },
+  { "id": "audi_r8_lms_evo_ii", "name": "Audi R8 LMS Evo II", "class_name": "GT3" },
+  { "id": "ford_mustang_gt3", "name": "Ford Mustang GT3", "class_name": "GT3" },
+  { "id": "porsche_992_cup", "name": "Porsche 992 Cup", "class_name": "Cup" },
+  { "id": "bmw_m2_cs_racing", "name": "BMW M2 CS Racing", "class_name": "TCR" },
+  { "id": "abarth_500_assetto", "name": "Abarth 500 Assetto Corse", "class_name": "Touring" },
+  { "id": "mazda_mx5_nd", "name": "Mazda MX-5 ND", "class_name": "Road" },
+  { "id": "honda_s2000", "name": "Honda S2000", "class_name": "Road" },
+  { "id": "ferrari_488_challenge_evo", "name": "Ferrari 488 Challenge Evo", "class_name": "Challenge" },
+  { "id": "lotus_emira", "name": "Lotus Emira", "class_name": "Road" }
+]

@@ -32,8 +32,14 @@ npm run dev
 
 ## Phases
 
-1. App shell (current)
-2. Campaign / round persistence
+1. App shell
+2. Campaign / round persistence (current)
 3. Unlocks, randomizer, manual stats
 4. Load Race
 5. ACE result import + Windows packaging
+
+## Data (Phase 2)
+
+SQLite DB under the OS app data dir: `ACE Campaign/campaigns.sqlite`.
+
+Seed catalogs: `catalog/cars.json`, `catalog/tracks.json` (also embedded in Rust).

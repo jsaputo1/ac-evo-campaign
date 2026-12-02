@@ -1,6 +1,52 @@
+import { useCallback, useEffect, useState } from "react";
+import { api } from "./api";
+import { CampaignWizard } from "./components/CampaignWizard";
+import type { Campaign, Round } from "./types";
 import "./styles.css";
 
+type View =
+  | { name: "home" }
+  | { name: "create" }
+  | { name: "campaign"; campaignId: string };
+
 export default function App() {
+  const [view, setView] = useState<View>({ name: "home" });
+  const [campaigns, setCampaigns] = useState<Campaign[]>([]);
+  const [campaign, setCampaign] = useState<Campaign | null>(null);
+  const [rounds, setRounds] = useState<Round[]>([]);
+  const [error, setError] = useState<string | null>(null);
+
+  const refreshCampaigns = useCallback(async () => {
+    const list = await api.listCampaigns();
+    setCampaigns(list);
+  }, []);
+
+  const loadCampaign = useCallback(async (campaignId: string) => {
+    const [c, r] = await Promise.all([
+      api.getCampaign(campaignId),
+      api.listRounds(campaignId),
+    ]);
+    setCampaign(c);
+    setRounds(r);
+  }, []);
+
+  useEffect(() => {
+    refreshCampaigns().catch((e) => setError(String(e)));
+  }, [refreshCampaigns]);
+
+  useEffect(() => {
+    if (view.name === "campaign") {
+      loadCampaign(view.campaignId).catch((e) => setError(String(e)));
+    }
+  }, [view, loadCampaign]);
+
+  async function removeCampaign(id: string) {
+    if (!confirm("Delete this campaign?")) return;
+    await api.deleteCampaign(id);
+    await refreshCampaigns();
+    setView({ name: "home" });
+  }
+
   return (
     <div className="app-shell">
       <header className="topbar">
@@ -8,25 +54,155 @@ export default function App() {
           <div className="brand-mark">ACE Campaign</div>
           <div className="brand-sub">Assetto Corsa Evo career campaigns</div>
         </div>
+        <div className="topbar-actions">
+          {view.name !== "home" && (
+            <button
+              className="btn btn-ghost"
+              type="button"
+              onClick={() => setView({ name: "home" })}
+            >
+              Campaigns
+            </button>
+          )}
+          <button
+            className="btn btn-ghost"
+            type="button"
+            onClick={() => setView({ name: "create" })}
+          >
+            New campaign
+          </button>
+        </div>
       </header>
 
       <main className="content">
-        <section className="hero-home">
-          <h1>ACE Campaign</h1>
-          <p>
-            Build multi-round race weekends, lock progression behind podiums,
-            and launch sessions into Assetto Corsa Evo.
-          </p>
-        </section>
+        {error && <div className="error">{error}</div>}
 
-        <section className="panel">
-          <h2 className="panel-title">Phase 1 scaffold</h2>
-          <p className="panel-copy">
-            App shell is ready. Next phase: campaigns, rounds, and SQLite
-            persistence.
-          </p>
-          <div className="empty">No campaigns yet — coming in Phase 2.</div>
-        </section>
+        {view.name === "home" && (
+          <>
+            <section className="hero-home">
+              <h1>ACE Campaign</h1>
+              <p>
+                Build multi-round race weekends, lock progression behind podiums,
+                and launch sessions into Assetto Corsa Evo.
+              </p>
+            </section>
+
+            <section className="panel fade-in">
+              <div className="section-head">
+                <div>
+                  <h2 className="panel-title">Your campaigns</h2>
+                  <p className="panel-copy">
+                    Practice, qualifying, and race — one weekend per round.
+                  </p>
+                </div>
+                <button
+                  className="btn btn-primary"
+                  type="button"
+                  onClick={() => setView({ name: "create" })}
+                >
+                  New campaign
+                </button>
+              </div>
+
+              {campaigns.length === 0 ? (
+                <div className="empty">
+                  No campaigns yet. Create one to get started.
+                </div>
+              ) : (
+                <div className="list">
+                  {campaigns.map((c) => (
+                    <div className="campaign-row" key={c.id}>
+                      <div className="campaign-meta">
+                        <strong>{c.name}</strong>
+                        <span className="muted">
+                          {c.practice_minutes}m / {c.qualifying_minutes}m /{" "}
+                          {c.race_laps} laps · AI {c.ai_difficulty} ·{" "}
+                          {c.opponent_count} opponents
+                        </span>
+                      </div>
+                      <div className="row-actions">
+                        <button
+                          className="btn btn-primary"
+                          type="button"
+                          onClick={() =>
+                            setView({ name: "campaign", campaignId: c.id })
+                          }
+                        >
+                          Open
+                        </button>
+                        <button
+                          className="btn btn-secondary"
+                          type="button"
+                          onClick={() => removeCampaign(c.id)}
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+          </>
+        )}
+
+        {view.name === "create" && (
+          <CampaignWizard
+            onCancel={() => setView({ name: "home" })}
+            onCreated={(campaignId) => {
+              refreshCampaigns();
+              setView({ name: "campaign", campaignId });
+            }}
+          />
+        )}
+
+        {view.name === "campaign" && campaign && (
+          <section className="panel fade-in">
+            <div className="section-head">
+              <div>
+                <h2 className="panel-title">{campaign.name}</h2>
+                <p className="panel-copy">
+                  Shared weekend: {campaign.practice_minutes}m practice,{" "}
+                  {campaign.qualifying_minutes}m qualifying, {campaign.race_laps}{" "}
+                  race laps, AI {campaign.ai_difficulty}
+                  {campaign.one_make ? ", one-make" : ", mixed"}.
+                </p>
+              </div>
+              <button
+                className="btn btn-secondary"
+                type="button"
+                onClick={() => removeCampaign(campaign.id)}
+              >
+                Delete
+              </button>
+            </div>
+
+            <div className="list">
+              {rounds.map((round) => (
+                <div className="round-row" key={round.id}>
+                  <div className="round-meta">
+                    <strong>
+                      Round {round.round_index}: {round.track_name} (
+                      {round.track_layout})
+                    </strong>
+                    <span className="muted">
+                      {round.car_name} · {round.car_class}
+                    </span>
+                    <span
+                      className={
+                        round.unlock_state === "unlocked"
+                          ? "badge badge-open"
+                          : "badge badge-locked"
+                      }
+                    >
+                      {round.unlock_state === "unlocked" ? "Open" : "Locked"}
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
       </main>
     </div>
   );

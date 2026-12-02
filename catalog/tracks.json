@@ -1,0 +1,20 @@
+[
+  { "id": "brands_hatch_gp", "name": "Brands Hatch", "layout": "GP" },
+  { "id": "brands_hatch_indy", "name": "Brands Hatch", "layout": "Indy" },
+  { "id": "monza_gp", "name": "Monza", "layout": "GP" },
+  { "id": "imola_gp", "name": "Imola", "layout": "GP" },
+  { "id": "spa_gp", "name": "Spa-Francorchamps", "layout": "GP" },
+  { "id": "nurburgring_gp", "name": "Nürburgring", "layout": "GP" },
+  { "id": "nurburgring_nordschleife", "name": "Nürburgring", "layout": "Nordschleife" },
+  { "id": "silverstone_gp", "name": "Silverstone", "layout": "GP" },
+  { "id": "silverstone_national", "name": "Silverstone", "layout": "National" },
+  { "id": "paul_ricard_gp", "name": "Paul Ricard", "layout": "GP" },
+  { "id": "barcelona_gp", "name": "Barcelona", "layout": "GP" },
+  { "id": "suzuka_gp", "name": "Suzuka", "layout": "GP" },
+  { "id": "laguna_seca", "name": "Laguna Seca", "layout": "Full" },
+  { "id": "watkins_glen_gp", "name": "Watkins Glen", "layout": "GP" },
+  { "id": "donington_gp", "name": "Donington Park", "layout": "GP" },
+  { "id": "oulton_park_intl", "name": "Oulton Park", "layout": "International" },
+  { "id": "snetterton_300", "name": "Snetterton", "layout": "300" },
+  { "id": "mugello_gp", "name": "Mugello", "layout": "GP" }
+]
