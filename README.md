@@ -34,9 +34,11 @@ npm run dev
 
 1. App shell
 2. Campaign / round persistence
-3. Unlocks, randomizer, manual stats (current)
-4. Load Race
+3. Unlocks, randomizer, manual stats
+4. Load Race (current)
 5. ACE result import + Windows packaging
+
+See [docs/load-race.md](docs/load-race.md) for the session handoff format.
 
 ## Data (Phase 2)
 

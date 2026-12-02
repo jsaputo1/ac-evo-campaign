@@ -84,3 +84,9 @@ export interface ManualResultInput {
   race_laps: Array<{ lap_number: number; time_ms: number; valid: boolean }>;
   force_unlock_next: boolean;
 }
+
+export interface LoadRaceResult {
+  ok: boolean;
+  message: string;
+  session_path?: string;
+}

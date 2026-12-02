@@ -268,6 +268,12 @@ export const webStore = {
         save(store);
         return enrichRound(round);
       }
+      case "load_race":
+        return {
+          ok: false,
+          message:
+            "Browser preview: Load Race needs the Tauri app on Windows with ACE installed.",
+        };
       default:
         throw new Error(`Unknown command: ${cmd}`);
     }

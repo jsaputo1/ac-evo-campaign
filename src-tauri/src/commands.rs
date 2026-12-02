@@ -1,3 +1,4 @@
+use crate::ace;
 use crate::db::{self, DbState};
 use crate::models::*;
 use tauri::State;
@@ -88,4 +89,10 @@ pub fn set_round_unlock(
 ) -> Result<Round, String> {
     let conn = state.conn.lock().map_err(|e| e.to_string())?;
     db::set_round_unlock(&conn, &round_id, &unlock_state)
+}
+
+#[tauri::command]
+pub fn load_race(state: State<'_, DbState>, round_id: String) -> Result<LoadRaceResult, String> {
+    let conn = state.conn.lock().map_err(|e| e.to_string())?;
+    ace::load_race(&conn, &round_id)
 }

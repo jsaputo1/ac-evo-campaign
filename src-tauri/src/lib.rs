@@ -1,3 +1,4 @@
+mod ace;
 mod catalog;
 mod commands;
 mod db;
@@ -28,6 +29,7 @@ pub fn run() {
             commands::save_manual_result,
             commands::force_unlock_round,
             commands::set_round_unlock,
+            commands::load_race,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

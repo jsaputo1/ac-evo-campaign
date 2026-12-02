@@ -104,3 +104,10 @@ pub struct ManualResultInput {
     pub race_laps: Vec<ManualLapInput>,
     pub force_unlock_next: bool,
 }
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct LoadRaceResult {
+    pub ok: bool,
+    pub message: String,
+    pub session_path: Option<String>,
+}

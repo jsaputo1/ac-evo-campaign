@@ -105,6 +105,21 @@ export function RoundDetailView({
     }
   }
 
+  async function loadRace() {
+    setBusy(true);
+    setError(null);
+    setMessage(null);
+    try {
+      const result = await api.loadRace(roundId);
+      setMessage(result.message);
+      if (!result.ok) setError(result.message);
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   if (!detail) {
     return (
       <section className="panel">
@@ -142,6 +157,14 @@ export function RoundDetailView({
         {message && <div className="success">{message}</div>}
 
         <div className="row-actions" style={{ justifyContent: "flex-start" }}>
+          <button
+            className="btn btn-primary"
+            type="button"
+            disabled={busy || round.unlock_state === "locked"}
+            onClick={loadRace}
+          >
+            Load Race
+          </button>
           <button
             className="btn btn-secondary"
             type="button"
