@@ -1,9 +1,9 @@
+use crate::ace_content::{self, catalog_id_for};
 use crate::models::{CatalogCar, CatalogTrack};
 
-/// ACE Early Access 0.9 roster (official / SOLOX + names as shown in session results).
+/// ACE Early Access 0.9 roster (display names aligned with session results / SOLOX).
 pub fn default_cars() -> Vec<CatalogCar> {
     let mut cars = Vec::with_capacity(75);
-    // --- Racing ---
     cars.extend([
         car("alfa_romeo_giulia_sprint_gta", "Alfa Romeo Giulia Sprint GTA", "Historic"),
         car("audi_r8_lms_gt2", "Audi R8 LMS GT2", "GT2"),
@@ -46,8 +46,6 @@ pub fn default_cars() -> Vec<CatalogCar> {
             "GT3",
         ),
     ]);
-
-    // --- Road ---
     cars.extend([
         car("abarth_695_biposto", "Abarth 695 Biposto", "Road"),
         car(
@@ -136,58 +134,19 @@ pub fn default_cars() -> Vec<CatalogCar> {
         car("volkswagen_golf_8_r", "Volkswagen Golf 8 R", "Road"),
         car("volkswagen_golf_gti_mk1", "Volkswagen Golf GTI MK1", "Road"),
     ]);
-
     cars
 }
 
-/// ACE tracks / layouts (current EA server roster).
+/// Official ACE track/layout list (exact in-game names).
 pub fn default_tracks() -> Vec<CatalogTrack> {
-    vec![
-        track("brands_hatch_gp", "Brands Hatch", "GP"),
-        track("brands_hatch_indy", "Brands Hatch", "Indy"),
-        track("cota_gp", "Circuit of the Americas", "GP"),
-        track("cota_national", "Circuit of the Americas", "National"),
-        track("spa_gp", "Circuit de Spa-Francorchamps", "GP"),
-        track("donington_gp", "Donington Park", "GP"),
-        track("donington_national", "Donington Park", "National"),
-        track("fuji_gp", "Fuji Speedway", "GP"),
-        track("fuji_gp_short", "Fuji Speedway", "GP Short"),
-        track("imola_gp", "Imola", "GP"),
-        track("kyalami_gp", "Kyalami", "GP"),
-        track("laguna_seca_gp", "Laguna Seca", "GP"),
-        track("monza_gp", "Monza", "GP"),
-        track("mount_panorama_gp", "Mount Panorama", "GP"),
-        track("nurburgring_24h", "Nürburgring", "24h"),
-        track("nurburgring_gp_strecke", "Nürburgring", "GP Strecke"),
-        track("nurburgring_nordschleife", "Nürburgring", "Nordschleife"),
-        track("nurburgring_sprint", "Nürburgring", "Sprint"),
-        track(
-            "nurburgring_touristenfahrten",
-            "Nürburgring",
-            "Touristenfahrten",
-        ),
-        track("oulton_park_international", "Oulton Park", "International"),
-        track("oulton_park_fosters", "Oulton Park", "Fosters"),
-        track("paul_ricard_1a_v2", "Paul Ricard", "1A-V2"),
-        track("paul_ricard_1c_v2", "Paul Ricard", "1C-V2"),
-        track("paul_ricard_3a", "Paul Ricard", "3A"),
-        track("paul_ricard_3c", "Paul Ricard", "3C"),
-        track("red_bull_ring_gp", "Red Bull Ring", "GP"),
-        track("red_bull_ring_national", "Red Bull Ring", "National"),
-        track("road_atlanta_gp", "Road Atlanta", "GP"),
-        track("sebring_gp", "Sebring International Raceway", "GP"),
-        track("suzuka_gp", "Suzuka", "GP"),
-        track("suzuka_east", "Suzuka", "East"),
-        track("suzuka_west", "Suzuka", "West"),
-        track("watkins_glen_gp", "Watkins Glen", "GP"),
-        track("watkins_glen_short", "Watkins Glen", "Short"),
-        track("watkins_glen_gp_inner_loop", "Watkins Glen", "GP Inner Loop"),
-        track(
-            "watkins_glen_short_inner_loop",
-            "Watkins Glen",
-            "Short Inner Loop",
-        ),
-    ]
+    ace_content::all_track_events()
+        .into_iter()
+        .map(|e| CatalogTrack {
+            id: catalog_id_for(&e),
+            name: e.track,
+            layout: e.layout,
+        })
+        .collect()
 }
 
 fn car(id: &str, name: &str, class_name: &str) -> CatalogCar {
@@ -195,13 +154,5 @@ fn car(id: &str, name: &str, class_name: &str) -> CatalogCar {
         id: id.to_string(),
         name: name.to_string(),
         class_name: class_name.to_string(),
-    }
-}
-
-fn track(id: &str, name: &str, layout: &str) -> CatalogTrack {
-    CatalogTrack {
-        id: id.to_string(),
-        name: name.to_string(),
-        layout: layout.to_string(),
     }
 }

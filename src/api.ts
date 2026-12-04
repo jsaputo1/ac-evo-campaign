@@ -46,6 +46,7 @@ export const api = {
   setRoundUnlock: (roundId: string, unlockState: string) =>
     call<Round>("set_round_unlock", { roundId, unlockState }),
   loadRace: (roundId: string) => call<LoadRaceResult>("load_race", { roundId }),
+  launchGame: () => call<LoadRaceResult>("launch_game"),
   importAceResults: (roundId: string) =>
     call<ImportResultSummary>("import_ace_results", { roundId }),
 };

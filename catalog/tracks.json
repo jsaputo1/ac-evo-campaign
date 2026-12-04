@@ -11,17 +11,17 @@
   },
   {
     "id": "cota_gp",
-    "name": "Circuit of the Americas",
+    "name": "Circuit Of The Americas",
     "layout": "GP"
   },
   {
     "id": "cota_national",
-    "name": "Circuit of the Americas",
+    "name": "Circuit Of The Americas",
     "layout": "National"
   },
   {
     "id": "spa_gp",
-    "name": "Circuit de Spa-Francorchamps",
+    "name": "Circuit de Spa Francorchamps",
     "layout": "GP"
   },
   {
@@ -71,27 +71,27 @@
   },
   {
     "id": "nurburgring_24h",
-    "name": "Nürburgring",
+    "name": "Nurburgring",
     "layout": "24h"
   },
   {
     "id": "nurburgring_gp_strecke",
-    "name": "Nürburgring",
-    "layout": "GP Strecke"
+    "name": "Nurburgring",
+    "layout": "Gp Strecke"
   },
   {
     "id": "nurburgring_nordschleife",
-    "name": "Nürburgring",
+    "name": "Nurburgring",
     "layout": "Nordschleife"
   },
   {
     "id": "nurburgring_sprint",
-    "name": "Nürburgring",
+    "name": "Nurburgring",
     "layout": "Sprint"
   },
   {
     "id": "nurburgring_touristenfahrten",
-    "name": "Nürburgring",
+    "name": "Nurburgring",
     "layout": "Touristenfahrten"
   },
   {
@@ -107,22 +107,22 @@
   {
     "id": "paul_ricard_1a_v2",
     "name": "Paul Ricard",
-    "layout": "1A-V2"
+    "layout": "Layout 1A-V2"
   },
   {
     "id": "paul_ricard_1c_v2",
     "name": "Paul Ricard",
-    "layout": "1C-V2"
+    "layout": "Layout 1C-V2"
   },
   {
     "id": "paul_ricard_3a",
     "name": "Paul Ricard",
-    "layout": "3A"
+    "layout": "Layout 3A"
   },
   {
     "id": "paul_ricard_3c",
     "name": "Paul Ricard",
-    "layout": "3C"
+    "layout": "Layout 3C"
   },
   {
     "id": "red_bull_ring_gp",
@@ -160,23 +160,23 @@
     "layout": "West"
   },
   {
-    "id": "watkins_glen_gp",
-    "name": "Watkins Glen",
-    "layout": "GP"
-  },
-  {
-    "id": "watkins_glen_short",
-    "name": "Watkins Glen",
-    "layout": "Short"
-  },
-  {
     "id": "watkins_glen_gp_inner_loop",
-    "name": "Watkins Glen",
+    "name": "Watkins Glen International",
     "layout": "GP Inner Loop"
   },
   {
     "id": "watkins_glen_short_inner_loop",
-    "name": "Watkins Glen",
+    "name": "Watkins Glen International",
     "layout": "Short Inner Loop"
+  },
+  {
+    "id": "watkins_glen_gp",
+    "name": "Watkins Glen International",
+    "layout": "GP"
+  },
+  {
+    "id": "watkins_glen_short",
+    "name": "Watkins Glen International",
+    "layout": "Short"
   }
 ]

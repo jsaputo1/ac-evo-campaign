@@ -60,5 +60,5 @@ Seed catalogs: `catalog/cars.json`, `catalog/tracks.json` (also embedded in Rust
 
 ## Load Race / import
 
-- Load Race writes session handoff under `%USERPROFILE%\Saved Games\ACE\ACE Campaign\` — see [docs/load-race.md](docs/load-race.md)
-- Import looks for the newest JSON under `Saved Games\ACE\results` (and `Logs`), applies unlock rules, and keeps manual override
+- **Load Race** writes ACE’s native Race Weekend save (errors on invalid track/car). **Launch Game** starts ACE with `-startup_gamemode` / `-load_single_car` — see [docs/load-race.md](docs/load-race.md)
+- Import reads `Saved Games\ACE\Results\*.sessionresults.json`, applies unlock rules, and keeps manual override

@@ -98,6 +98,11 @@ pub fn load_race(state: State<'_, DbState>, round_id: String) -> Result<LoadRace
 }
 
 #[tauri::command]
+pub fn launch_game() -> Result<LoadRaceResult, String> {
+    ace::launch_game()
+}
+
+#[tauri::command]
 pub fn import_ace_results(
     state: State<'_, DbState>,
     round_id: String,

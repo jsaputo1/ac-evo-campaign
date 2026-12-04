@@ -21,6 +21,8 @@ export interface Campaign {
   qualifying_minutes: number;
   race_laps: number;
   ai_difficulty: number;
+  ai_skill_min: number;
+  ai_skill_max: number;
   opponent_count: number;
   one_make: boolean;
   created_at: string;
@@ -71,6 +73,8 @@ export interface CreateCampaignInput {
   qualifying_minutes: number;
   race_laps: number;
   ai_difficulty: number;
+  ai_skill_min: number;
+  ai_skill_max: number;
   opponent_count: number;
   one_make: boolean;
   rounds: Array<{ track_id: string; car_id: string }>;

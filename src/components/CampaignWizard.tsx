@@ -10,6 +10,8 @@ const defaultSettings = {
   qualifying_minutes: 10,
   race_laps: 12,
   ai_difficulty: 85,
+  ai_skill_min: 80,
+  ai_skill_max: 90,
   opponent_count: 15,
   one_make: true,
 };
@@ -159,19 +161,47 @@ export function CampaignWizard({
 
         <div className="grid-3">
           <div className="field">
-            <label htmlFor="ai">AI difficulty (0–100)</label>
+            <label htmlFor="ai-min">AI skill min %</label>
             <input
-              id="ai"
+              id="ai-min"
               type="number"
               min={0}
               max={100}
-              value={settings.ai_difficulty}
-              onChange={(e) =>
-                setSettings((s) => ({
-                  ...s,
-                  ai_difficulty: Number(e.target.value),
-                }))
-              }
+              value={settings.ai_skill_min}
+              onChange={(e) => {
+                const lo = Number(e.target.value);
+                setSettings((s) => {
+                  const hi = Math.max(lo, s.ai_skill_max);
+                  return {
+                    ...s,
+                    ai_skill_min: lo,
+                    ai_skill_max: hi,
+                    ai_difficulty: Math.round((lo + hi) / 2),
+                  };
+                });
+              }}
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="ai-max">AI skill max %</label>
+            <input
+              id="ai-max"
+              type="number"
+              min={0}
+              max={100}
+              value={settings.ai_skill_max}
+              onChange={(e) => {
+                const hi = Number(e.target.value);
+                setSettings((s) => {
+                  const lo = Math.min(s.ai_skill_min, hi);
+                  return {
+                    ...s,
+                    ai_skill_min: lo,
+                    ai_skill_max: hi,
+                    ai_difficulty: Math.round((lo + hi) / 2),
+                  };
+                });
+              }}
             />
           </div>
           <div className="field">

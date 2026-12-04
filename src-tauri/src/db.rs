@@ -74,8 +74,53 @@ pub fn open_db() -> Result<Connection, String> {
         ",
     )
     .map_err(|e| e.to_string())?;
+    migrate_campaign_skill_columns(&conn)?;
     seed_catalogs(&conn)?;
     Ok(conn)
+}
+
+fn migrate_campaign_skill_columns(conn: &Connection) -> Result<(), String> {
+    let mut has_min = false;
+    let mut has_max = false;
+    let mut stmt = conn
+        .prepare("PRAGMA table_info(campaigns)")
+        .map_err(|e| e.to_string())?;
+    let rows = stmt
+        .query_map([], |r| r.get::<_, String>(1))
+        .map_err(|e| e.to_string())?;
+    for name in rows.flatten() {
+        if name == "ai_skill_min" {
+            has_min = true;
+        }
+        if name == "ai_skill_max" {
+            has_max = true;
+        }
+    }
+    let added = !has_min || !has_max;
+    if !has_min {
+        conn.execute(
+            "ALTER TABLE campaigns ADD COLUMN ai_skill_min INTEGER NOT NULL DEFAULT 80",
+            [],
+        )
+        .map_err(|e| e.to_string())?;
+    }
+    if !has_max {
+        conn.execute(
+            "ALTER TABLE campaigns ADD COLUMN ai_skill_max INTEGER NOT NULL DEFAULT 95",
+            [],
+        )
+        .map_err(|e| e.to_string())?;
+    }
+    if added {
+        conn.execute(
+            "UPDATE campaigns
+             SET ai_skill_min = MAX(0, MIN(100, ai_difficulty - 5)),
+                 ai_skill_max = MAX(0, MIN(100, ai_difficulty + 5))",
+            [],
+        )
+        .map_err(|e| e.to_string())?;
+    }
+    Ok(())
 }
 
 fn seed_catalogs(conn: &Connection) -> Result<(), String> {
@@ -175,13 +220,18 @@ pub fn list_tracks(conn: &Connection) -> Result<Vec<CatalogTrack>, String> {
 }
 
 fn map_campaign(r: &rusqlite::Row<'_>) -> rusqlite::Result<Campaign> {
+    let ai_difficulty: i64 = r.get(5)?;
+    let ai_skill_min: i64 = r.get(10).unwrap_or_else(|_| (ai_difficulty - 5).clamp(0, 100));
+    let ai_skill_max: i64 = r.get(11).unwrap_or_else(|_| (ai_difficulty + 5).clamp(0, 100));
     Ok(Campaign {
         id: r.get(0)?,
         name: r.get(1)?,
         practice_minutes: r.get(2)?,
         qualifying_minutes: r.get(3)?,
         race_laps: r.get(4)?,
-        ai_difficulty: r.get(5)?,
+        ai_difficulty,
+        ai_skill_min: ai_skill_min.min(ai_skill_max),
+        ai_skill_max: ai_skill_max.max(ai_skill_min),
         opponent_count: r.get(6)?,
         one_make: r.get::<_, i64>(7)? != 0,
         created_at: r.get(8)?,
@@ -193,7 +243,7 @@ pub fn list_campaigns(conn: &Connection) -> Result<Vec<Campaign>, String> {
     let mut stmt = conn
         .prepare(
             "SELECT id, name, practice_minutes, qualifying_minutes, race_laps, ai_difficulty,
-                    opponent_count, one_make, created_at, updated_at
+                    opponent_count, one_make, created_at, updated_at, ai_skill_min, ai_skill_max
              FROM campaigns ORDER BY updated_at DESC",
         )
         .map_err(|e| e.to_string())?;
@@ -207,7 +257,7 @@ pub fn list_campaigns(conn: &Connection) -> Result<Vec<Campaign>, String> {
 pub fn get_campaign(conn: &Connection, id: &str) -> Result<Campaign, String> {
     conn.query_row(
         "SELECT id, name, practice_minutes, qualifying_minutes, race_laps, ai_difficulty,
-                opponent_count, one_make, created_at, updated_at
+                opponent_count, one_make, created_at, updated_at, ai_skill_min, ai_skill_max
          FROM campaigns WHERE id = ?1",
         params![id],
         map_campaign,
@@ -227,22 +277,35 @@ pub fn create_campaign(conn: &Connection, input: CreateCampaignInput) -> Result<
     let id = Uuid::new_v4().to_string();
     let tx = conn.unchecked_transaction().map_err(|e| e.to_string())?;
 
+    let mut skill_min = input.ai_skill_min.clamp(0, 100);
+    let mut skill_max = input.ai_skill_max.clamp(0, 100);
+    if skill_min == 0 && skill_max == 0 && input.ai_difficulty > 0 {
+        skill_min = (input.ai_difficulty - 5).clamp(0, 100);
+        skill_max = (input.ai_difficulty + 5).clamp(0, 100);
+    }
+    if skill_min > skill_max {
+        std::mem::swap(&mut skill_min, &mut skill_max);
+    }
+    let ai_difficulty = ((skill_min + skill_max) / 2).clamp(0, 100);
+
     tx.execute(
         "INSERT INTO campaigns
          (id, name, practice_minutes, qualifying_minutes, race_laps, ai_difficulty,
-          opponent_count, one_make, created_at, updated_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+          opponent_count, one_make, created_at, updated_at, ai_skill_min, ai_skill_max)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
         params![
             id,
             input.name.trim(),
             input.practice_minutes,
             input.qualifying_minutes,
             input.race_laps,
-            input.ai_difficulty.clamp(0, 100),
+            ai_difficulty,
             input.opponent_count.max(0),
             if input.one_make { 1 } else { 0 },
             now,
-            now
+            now,
+            skill_min,
+            skill_max
         ],
     )
     .map_err(|e| e.to_string())?;

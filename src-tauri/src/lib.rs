@@ -1,7 +1,10 @@
 mod ace;
+mod ace_content;
 mod catalog;
 mod commands;
 mod db;
+mod gameui;
+mod gamemode;
 mod models;
 
 use db::{open_db, DbState};
@@ -30,6 +33,7 @@ pub fn run() {
             commands::force_unlock_round,
             commands::set_round_unlock,
             commands::load_race,
+            commands::launch_game,
             commands::import_ace_results,
         ])
         .run(tauri::generate_context!())

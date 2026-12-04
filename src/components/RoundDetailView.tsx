@@ -111,8 +111,31 @@ export function RoundDetailView({
     setMessage(null);
     try {
       const result = await api.loadRace(roundId);
-      setMessage(result.message);
-      if (!result.ok) setError(result.message);
+      if (!result.ok) {
+        setError(result.message);
+        setMessage(null);
+      } else {
+        setMessage(result.message);
+      }
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function launchGame() {
+    setBusy(true);
+    setError(null);
+    setMessage(null);
+    try {
+      const result = await api.launchGame();
+      if (!result.ok) {
+        setError(result.message);
+        setMessage(null);
+      } else {
+        setMessage(result.message);
+      }
     } catch (e) {
       setError(String(e));
     } finally {
@@ -159,7 +182,7 @@ export function RoundDetailView({
             <p className="panel-copy">
               {round.car_name} · {campaign.practice_minutes}m practice ·{" "}
               {campaign.qualifying_minutes}m quali · {campaign.race_laps} laps ·
-              AI {campaign.ai_difficulty}
+              AI {campaign.ai_skill_min}–{campaign.ai_skill_max}%
             </p>
             <span className={unlockBadgeClass(round.unlock_state)}>
               {unlockLabel(round.unlock_state)}
@@ -181,6 +204,14 @@ export function RoundDetailView({
             onClick={loadRace}
           >
             Load Race
+          </button>
+          <button
+            className="btn btn-secondary"
+            type="button"
+            disabled={busy}
+            onClick={launchGame}
+          >
+            Launch Game
           </button>
           <button
             className="btn btn-secondary"

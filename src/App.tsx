@@ -119,7 +119,7 @@ export default function App() {
                         <strong>{c.name}</strong>
                         <span className="muted">
                           {c.practice_minutes}m / {c.qualifying_minutes}m /{" "}
-                          {c.race_laps} laps · AI {c.ai_difficulty} ·{" "}
+                          {c.race_laps} laps · AI {c.ai_skill_min}–{c.ai_skill_max}% ·{" "}
                           {c.opponent_count} opponents
                         </span>
                       </div>
@@ -167,7 +167,7 @@ export default function App() {
                 <p className="panel-copy">
                   Shared weekend: {campaign.practice_minutes}m practice,{" "}
                   {campaign.qualifying_minutes}m qualifying, {campaign.race_laps}{" "}
-                  race laps, AI {campaign.ai_difficulty}
+                  race laps, AI {campaign.ai_skill_min}–{campaign.ai_skill_max}%
                   {campaign.one_make ? ", one-make" : ", mixed"}.
                 </p>
               </div>

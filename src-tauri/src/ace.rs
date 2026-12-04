@@ -1,4 +1,5 @@
 use crate::db;
+use crate::gamemode;
 use crate::models::{Campaign, ImportResultSummary, LoadRaceResult, Round};
 use rusqlite::Connection;
 use serde_json::{json, Value};
@@ -56,40 +57,51 @@ fn extract_vdf_path(line: &str) -> Option<String> {
     }
 }
 
-/// Writes a campaign Race Weekend session payload for direct SP launch handoff.
+/// Writes ACE Race Weekend gamemode only (does not launch the game).
 pub fn write_race_weekend_session(
     campaign: &Campaign,
     round: &Round,
-) -> Result<PathBuf, String> {
+) -> Result<(PathBuf, String, Option<String>), String> {
     let base = ace_saved_games_dir()
         .ok_or_else(|| "Could not resolve Saved Games\\ACE directory".to_string())?;
+
+    // Validate track + car up front so we never report success for a bad token.
+    crate::ace_content::resolve_track(
+        &round.track_id,
+        round.track_name.as_deref(),
+        round.track_layout.as_deref(),
+    )?;
+    let car_model = crate::ace_content::resolve_car_model(
+        &round.car_id,
+        round.car_name.as_deref(),
+    )?;
+
+    let written = gamemode::write_race_weekend_gamemode(&base, campaign, round)?;
+
     let out_dir = base.join("ACE Campaign").join("sessions");
     fs::create_dir_all(&out_dir).map_err(|e| e.to_string())?;
 
-    let track_token = round
-        .track_name
-        .as_deref()
-        .unwrap_or(&round.track_id)
-        .replace(' ', "_");
     let layout = round.track_layout.clone().unwrap_or_else(|| "GP".into());
-
     let session = json!({
-        "formatVersion": 1,
+        "formatVersion": 3,
         "source": "ace-campaign",
         "mode": "Race_Weekend",
         "campaignId": campaign.id,
         "roundId": round.id,
         "roundIndex": round.round_index,
+        "aceGameModePath": written.path.display().to_string(),
+        "startupGamemode": "GameModeType_RACE_WEEKEND",
+        "loadSingleCar": car_model,
         "track": {
             "id": round.track_id,
             "name": round.track_name,
             "layout": layout,
-            "token": format!("{}|{}", track_token, layout)
+            "aceLabel": written.track_label,
         },
         "car": {
             "id": round.car_id,
             "name": round.car_name,
-            "token": round.car_id
+            "aceModel": car_model,
         },
         "ai": {
             "difficulty": campaign.ai_difficulty,
@@ -100,10 +112,6 @@ pub fn write_race_weekend_session(
             "practice": { "durationMinutes": campaign.practice_minutes },
             "qualifying": { "durationMinutes": campaign.qualifying_minutes },
             "race": { "laps": campaign.race_laps, "durationType": "Laps" }
-        },
-        "launch": {
-            "preferred": "direct_single_player",
-            "notes": "Unofficial handoff file. ACE has no public -car/-track flags; community tools write session templates then launch."
         }
     });
 
@@ -114,47 +122,26 @@ pub fn write_race_weekend_session(
     )
     .map_err(|e| e.to_string())?;
 
-    let handoff = base.join("ACE Campaign").join("ace_launch_order.json");
     fs::write(
-        &handoff,
+        base.join("ACE Campaign").join("ace_launch_order.json"),
         serde_json::to_string_pretty(&session).map_err(|e| e.to_string())?,
     )
     .map_err(|e| e.to_string())?;
 
-    let launcher_fragment = json!({
-        "Event": {
-            "SelectedSessionTypeValue": "Race_Weekend",
-            "SelectedTrackValue": format!("{}|{}|Race", track_token, layout),
-        },
-        "Sessions": {
-            "PracticeSession": {
-                "Name": "Practice",
-                "Length": campaign.practice_minutes * 60
-            },
-            "QualifySession": {
-                "Name": "Qualify",
-                "Length": campaign.qualifying_minutes * 60
-            },
-            "RaceSession": {
-                "Name": "Race",
-                "Length": campaign.race_laps,
-                "forceTimeDuration": false
-            }
-        },
-        "Ai": {
-            "Difficulty": campaign.ai_difficulty,
-            "OpponentCount": campaign.opponent_count,
-            "OneMake": campaign.one_make,
-            "PlayerCar": round.car_id
-        }
-    });
-    fs::write(
-        out_dir.join(format!("round_{}_launcher_fragment.json", round.round_index)),
-        serde_json::to_string_pretty(&launcher_fragment).map_err(|e| e.to_string())?,
-    )
-    .map_err(|e| e.to_string())?;
+    let msg = format!(
+        "Loaded Race Weekend: {} · car {} ({}) · practice {}m / quali {}m / race {} laps · {} AI · skill {}–{}%. Use Launch Game when ready.",
+        written.track_label,
+        round.car_name.as_deref().unwrap_or(&round.car_id),
+        car_model,
+        campaign.practice_minutes,
+        campaign.qualifying_minutes,
+        campaign.race_laps,
+        campaign.opponent_count,
+        campaign.ai_skill_min,
+        campaign.ai_skill_max
+    );
 
-    Ok(session_path)
+    Ok((written.path, msg, Some(car_model)))
 }
 
 pub fn load_race(conn: &Connection, round_id: &str) -> Result<LoadRaceResult, String> {
@@ -179,37 +166,167 @@ pub fn load_race(conn: &Connection, round_id: &str) -> Result<LoadRaceResult, St
             });
         }
         let campaign = db::get_campaign(conn, &round.campaign_id)?;
-        let session_path = write_race_weekend_session(&campaign, &round)?;
+        match write_race_weekend_session(&campaign, &round) {
+            Ok((session_path, write_msg, car_model)) => {
+                // Track/settings re-read from the save; the player car only
+                // changes via the live menu (VEHICLES.setCurrent), same as
+                // ACECM/Paddock when the game is already open.
+                let message = match car_model.as_deref() {
+                    Some(car) if crate::gameui::listening() => {
+                        match crate::gameui::wait_and_select_car(car, 20) {
+                            Ok(m) => format!("{write_msg} Live car updated ({m})."),
+                            Err(e) => format!(
+                                "{write_msg} Save updated, but live car failed ({e}). Stay on the main menu / Single Player and try Load Race again."
+                            ),
+                        }
+                    }
+                    Some(_) => format!(
+                        "{write_msg} ACE menu inspector not reachable — car will apply on Launch Game (or reopen Single Player after launching once with this app)."
+                    ),
+                    None => write_msg,
+                };
+                Ok(LoadRaceResult {
+                    ok: true,
+                    message,
+                    session_path: Some(session_path.display().to_string()),
+                })
+            }
+            Err(e) => Ok(LoadRaceResult {
+                ok: false,
+                message: e,
+                session_path: None,
+            }),
+        }
+    }
+}
 
-        let Some(exe) = find_ace_exe() else {
+/// Launch ACE with the last written Race Weekend (+ optional -load_single_car).
+pub fn launch_game() -> Result<LoadRaceResult, String> {
+    #[cfg(not(windows))]
+    {
+        return Ok(LoadRaceResult {
+            ok: false,
+            message: "Launch Game requires Windows with Assetto Corsa Evo installed.".into(),
+            session_path: None,
+        });
+    }
+
+    #[cfg(windows)]
+    {
+        let Some(base) = ace_saved_games_dir() else {
             return Ok(LoadRaceResult {
-                ok: true,
-                message: format!(
-                    "Session written to {}. ACE executable not found — launch Assetto Corsa Evo manually, or install via Steam.",
-                    session_path.display()
-                ),
-                session_path: Some(session_path.display().to_string()),
+                ok: false,
+                message: "Saved Games\\ACE not found.".into(),
+                session_path: None,
             });
         };
 
-        let steam_ok = Command::new("cmd")
-            .args(["/C", "start", "", "steam://rungameid/3058630"])
-            .spawn()
-            .is_ok();
+        let handoff = base.join("ACE Campaign").join("ace_launch_order.json");
+        let (mode, car_model) = if handoff.is_file() {
+            let v: Value =
+                serde_json::from_str(&fs::read_to_string(&handoff).map_err(|e| e.to_string())?)
+                    .unwrap_or(json!({}));
+            (
+                v.get("startupGamemode")
+                    .and_then(|x| x.as_str())
+                    .unwrap_or("GameModeType_RACE_WEEKEND")
+                    .to_string(),
+                v.get("loadSingleCar")
+                    .and_then(|x| x.as_str())
+                    .map(|s| s.to_string()),
+            )
+        } else {
+            ("GameModeType_RACE_WEEKEND".into(), None)
+        };
 
-        if !steam_ok {
-            Command::new(&exe)
-                .spawn()
-                .map_err(|e| format!("Failed to launch ACE: {e}"))?;
+        let Some(exe) = find_ace_exe() else {
+            return Ok(LoadRaceResult {
+                ok: false,
+                message: "ACE executable not found. Install via Steam or set the game path.".into(),
+                session_path: None,
+            });
+        };
+
+        let cwd = exe.parent().unwrap_or(Path::new("."));
+        // Ensure steam_appid.txt so steam_api sees ownership (avoids the
+        // "User has not permission to run this product" toast).
+        let appid_file = cwd.join("steam_appid.txt");
+        if !appid_file.exists() {
+            let _ = fs::write(&appid_file, "3058630\n");
         }
+
+        // ACECM / Paddock set the car via the Gameface menu inspector
+        // (VEHICLES.setCurrent). Race Weekend ignores save `models`, and Steam
+        // strips -load_single_car. Enable inspector before launch.
+        let inspector_msg = match crate::gameui::ensure_inspector(&exe) {
+            Ok(m) => m,
+            Err(e) => {
+                return Ok(LoadRaceResult {
+                    ok: false,
+                    message: format!(
+                        "Cannot set the car automatically: {e}. Close ACE completely and try Launch Game again (may need Run as administrator once)."
+                    ),
+                    session_path: Some(handoff.display().to_string()),
+                });
+            }
+        };
+
+        // ACECM-style gflags delivery (belt-and-braces; Steam often strips argv).
+        let flag_dir = base.join("ACE Campaign");
+        fs::create_dir_all(&flag_dir).map_err(|e| e.to_string())?;
+        let flagfile = flag_dir.join("evo.flags");
+        let mut flag_lines = vec![
+            format!("--startup_gamemode={mode}"),
+            "--no_intro".to_string(),
+        ];
+        if let Some(car) = car_model.as_ref() {
+            flag_lines.push(format!("--load_single_car={car}"));
+        }
+        fs::write(&flagfile, flag_lines.join("\n") + "\n").map_err(|e| e.to_string())?;
+        let flagfile_s = flagfile.display().to_string();
+        let fromenv = if car_model.is_some() {
+            "startup_gamemode,load_single_car,no_intro"
+        } else {
+            "startup_gamemode,no_intro"
+        };
+
+        let mut cmd = Command::new(&exe);
+        cmd.current_dir(cwd)
+            .env("SteamAppId", "3058630")
+            .env("SteamGameId", "3058630")
+            .env("FLAGS_startup_gamemode", &mode)
+            .env("FLAGS_no_intro", "true")
+            .arg("-no_intro")
+            .arg(format!("-startup_gamemode={mode}"))
+            .arg(format!("--startup_gamemode={mode}"))
+            .arg(format!("-flagfile={flagfile_s}"))
+            .arg(format!("--flagfile={flagfile_s}"))
+            .arg(format!("--fromenv={fromenv}"))
+            .arg(format!("--tryfromenv={fromenv}"));
+        if let Some(car) = car_model.as_ref() {
+            cmd.arg(format!("-load_single_car={car}"))
+                .arg(format!("--load_single_car={car}"))
+                .env("FLAGS_load_single_car", car);
+        }
+
+        cmd.spawn()
+            .map_err(|e| format!("Failed to launch ACE: {e}"))?;
+
+        let car_msg = if let Some(car) = car_model.as_ref() {
+            match crate::gameui::wait_and_select_car(car, 90) {
+                Ok(m) => format!(" Car set via menu inspector ({m})."),
+                Err(e) => format!(" Car not set automatically ({e}). Pick it in the Race Weekend car panel."),
+            }
+        } else {
+            String::new()
+        };
 
         Ok(LoadRaceResult {
             ok: true,
             message: format!(
-                "Race weekend session written and ACE launch requested. Session: {}",
-                session_path.display()
+                "Launched ACE ({mode}). {inspector_msg}.{car_msg}"
             ),
-            session_path: Some(session_path.display().to_string()),
+            session_path: Some(handoff.display().to_string()),
         })
     }
 }

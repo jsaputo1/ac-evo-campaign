@@ -91,13 +91,26 @@ export const webStore = {
         const input = args?.input as CreateCampaignInput;
         const id = uid();
         const ts = now();
+        let skillMin = Math.max(0, Math.min(100, input.ai_skill_min ?? 0));
+        let skillMax = Math.max(0, Math.min(100, input.ai_skill_max ?? 0));
+        if (skillMin === 0 && skillMax === 0 && input.ai_difficulty > 0) {
+          skillMin = Math.max(0, input.ai_difficulty - 5);
+          skillMax = Math.min(100, input.ai_difficulty + 5);
+        }
+        if (skillMin > skillMax) {
+          const t = skillMin;
+          skillMin = skillMax;
+          skillMax = t;
+        }
         const campaign: Campaign = {
           id,
           name: input.name.trim(),
           practice_minutes: input.practice_minutes,
           qualifying_minutes: input.qualifying_minutes,
           race_laps: input.race_laps,
-          ai_difficulty: input.ai_difficulty,
+          ai_difficulty: Math.round((skillMin + skillMax) / 2),
+          ai_skill_min: skillMin,
+          ai_skill_max: skillMax,
           opponent_count: input.opponent_count,
           one_make: input.one_make,
           created_at: ts,
@@ -239,6 +252,12 @@ export const webStore = {
           ok: false,
           message:
             "Browser preview: Load Race needs the Tauri app on Windows with ACE installed.",
+        };
+      case "launch_game":
+        return {
+          ok: false,
+          message:
+            "Browser preview: Launch Game needs the Tauri app on Windows with ACE installed.",
         };
       case "import_ace_results":
         return {
