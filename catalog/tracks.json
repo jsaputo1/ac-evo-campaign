@@ -1,20 +1,182 @@
 [
-  { "id": "brands_hatch_gp", "name": "Brands Hatch", "layout": "GP" },
-  { "id": "brands_hatch_indy", "name": "Brands Hatch", "layout": "Indy" },
-  { "id": "monza_gp", "name": "Monza", "layout": "GP" },
-  { "id": "imola_gp", "name": "Imola", "layout": "GP" },
-  { "id": "spa_gp", "name": "Spa-Francorchamps", "layout": "GP" },
-  { "id": "nurburgring_gp", "name": "Nürburgring", "layout": "GP" },
-  { "id": "nurburgring_nordschleife", "name": "Nürburgring", "layout": "Nordschleife" },
-  { "id": "silverstone_gp", "name": "Silverstone", "layout": "GP" },
-  { "id": "silverstone_national", "name": "Silverstone", "layout": "National" },
-  { "id": "paul_ricard_gp", "name": "Paul Ricard", "layout": "GP" },
-  { "id": "barcelona_gp", "name": "Barcelona", "layout": "GP" },
-  { "id": "suzuka_gp", "name": "Suzuka", "layout": "GP" },
-  { "id": "laguna_seca", "name": "Laguna Seca", "layout": "Full" },
-  { "id": "watkins_glen_gp", "name": "Watkins Glen", "layout": "GP" },
-  { "id": "donington_gp", "name": "Donington Park", "layout": "GP" },
-  { "id": "oulton_park_intl", "name": "Oulton Park", "layout": "International" },
-  { "id": "snetterton_300", "name": "Snetterton", "layout": "300" },
-  { "id": "mugello_gp", "name": "Mugello", "layout": "GP" }
+  {
+    "id": "brands_hatch_gp",
+    "name": "Brands Hatch",
+    "layout": "GP"
+  },
+  {
+    "id": "brands_hatch_indy",
+    "name": "Brands Hatch",
+    "layout": "Indy"
+  },
+  {
+    "id": "cota_gp",
+    "name": "Circuit of the Americas",
+    "layout": "GP"
+  },
+  {
+    "id": "cota_national",
+    "name": "Circuit of the Americas",
+    "layout": "National"
+  },
+  {
+    "id": "spa_gp",
+    "name": "Circuit de Spa-Francorchamps",
+    "layout": "GP"
+  },
+  {
+    "id": "donington_gp",
+    "name": "Donington Park",
+    "layout": "GP"
+  },
+  {
+    "id": "donington_national",
+    "name": "Donington Park",
+    "layout": "National"
+  },
+  {
+    "id": "fuji_gp",
+    "name": "Fuji Speedway",
+    "layout": "GP"
+  },
+  {
+    "id": "fuji_gp_short",
+    "name": "Fuji Speedway",
+    "layout": "GP Short"
+  },
+  {
+    "id": "imola_gp",
+    "name": "Imola",
+    "layout": "GP"
+  },
+  {
+    "id": "kyalami_gp",
+    "name": "Kyalami",
+    "layout": "GP"
+  },
+  {
+    "id": "laguna_seca_gp",
+    "name": "Laguna Seca",
+    "layout": "GP"
+  },
+  {
+    "id": "monza_gp",
+    "name": "Monza",
+    "layout": "GP"
+  },
+  {
+    "id": "mount_panorama_gp",
+    "name": "Mount Panorama",
+    "layout": "GP"
+  },
+  {
+    "id": "nurburgring_24h",
+    "name": "Nürburgring",
+    "layout": "24h"
+  },
+  {
+    "id": "nurburgring_gp_strecke",
+    "name": "Nürburgring",
+    "layout": "GP Strecke"
+  },
+  {
+    "id": "nurburgring_nordschleife",
+    "name": "Nürburgring",
+    "layout": "Nordschleife"
+  },
+  {
+    "id": "nurburgring_sprint",
+    "name": "Nürburgring",
+    "layout": "Sprint"
+  },
+  {
+    "id": "nurburgring_touristenfahrten",
+    "name": "Nürburgring",
+    "layout": "Touristenfahrten"
+  },
+  {
+    "id": "oulton_park_international",
+    "name": "Oulton Park",
+    "layout": "International"
+  },
+  {
+    "id": "oulton_park_fosters",
+    "name": "Oulton Park",
+    "layout": "Fosters"
+  },
+  {
+    "id": "paul_ricard_1a_v2",
+    "name": "Paul Ricard",
+    "layout": "1A-V2"
+  },
+  {
+    "id": "paul_ricard_1c_v2",
+    "name": "Paul Ricard",
+    "layout": "1C-V2"
+  },
+  {
+    "id": "paul_ricard_3a",
+    "name": "Paul Ricard",
+    "layout": "3A"
+  },
+  {
+    "id": "paul_ricard_3c",
+    "name": "Paul Ricard",
+    "layout": "3C"
+  },
+  {
+    "id": "red_bull_ring_gp",
+    "name": "Red Bull Ring",
+    "layout": "GP"
+  },
+  {
+    "id": "red_bull_ring_national",
+    "name": "Red Bull Ring",
+    "layout": "National"
+  },
+  {
+    "id": "road_atlanta_gp",
+    "name": "Road Atlanta",
+    "layout": "GP"
+  },
+  {
+    "id": "sebring_gp",
+    "name": "Sebring International Raceway",
+    "layout": "GP"
+  },
+  {
+    "id": "suzuka_gp",
+    "name": "Suzuka",
+    "layout": "GP"
+  },
+  {
+    "id": "suzuka_east",
+    "name": "Suzuka",
+    "layout": "East"
+  },
+  {
+    "id": "suzuka_west",
+    "name": "Suzuka",
+    "layout": "West"
+  },
+  {
+    "id": "watkins_glen_gp",
+    "name": "Watkins Glen",
+    "layout": "GP"
+  },
+  {
+    "id": "watkins_glen_short",
+    "name": "Watkins Glen",
+    "layout": "Short"
+  },
+  {
+    "id": "watkins_glen_gp_inner_loop",
+    "name": "Watkins Glen",
+    "layout": "GP Inner Loop"
+  },
+  {
+    "id": "watkins_glen_short_inner_loop",
+    "name": "Watkins Glen",
+    "layout": "Short Inner Loop"
+  }
 ]

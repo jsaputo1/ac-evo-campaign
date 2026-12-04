@@ -79,31 +79,64 @@ pub fn open_db() -> Result<Connection, String> {
 }
 
 fn seed_catalogs(conn: &Connection) -> Result<(), String> {
-    let car_count: i64 = conn
-        .query_row("SELECT COUNT(*) FROM catalog_cars", [], |r| r.get(0))
+    // Always upsert so existing installs pick up ACE roster updates.
+    let cars = default_cars();
+    for car in &cars {
+        conn.execute(
+            "INSERT INTO catalog_cars (id, name, class_name) VALUES (?1, ?2, ?3)
+             ON CONFLICT(id) DO UPDATE SET
+               name = excluded.name,
+               class_name = excluded.class_name",
+            params![car.id, car.name, car.class_name],
+        )
         .map_err(|e| e.to_string())?;
-    if car_count == 0 {
-        let mut stmt = conn
-            .prepare("INSERT INTO catalog_cars (id, name, class_name) VALUES (?1, ?2, ?3)")
-            .map_err(|e| e.to_string())?;
-        for car in default_cars() {
-            stmt.execute(params![car.id, car.name, car.class_name])
-                .map_err(|e| e.to_string())?;
-        }
     }
 
-    let track_count: i64 = conn
-        .query_row("SELECT COUNT(*) FROM catalog_tracks", [], |r| r.get(0))
+    let tracks = default_tracks();
+    for track in &tracks {
+        conn.execute(
+            "INSERT INTO catalog_tracks (id, name, layout) VALUES (?1, ?2, ?3)
+             ON CONFLICT(id) DO UPDATE SET
+               name = excluded.name,
+               layout = excluded.layout",
+            params![track.id, track.name, track.layout],
+        )
         .map_err(|e| e.to_string())?;
-    if track_count == 0 {
-        let mut stmt = conn
-            .prepare("INSERT INTO catalog_tracks (id, name, layout) VALUES (?1, ?2, ?3)")
-            .map_err(|e| e.to_string())?;
-        for track in default_tracks() {
-            stmt.execute(params![track.id, track.name, track.layout])
-                .map_err(|e| e.to_string())?;
-        }
     }
+
+    // Drop obsolete unreferenced catalog rows (placeholders like silverstone_*).
+    let car_ids: Vec<String> = cars.iter().map(|c| c.id.clone()).collect();
+    let car_placeholders = car_ids
+        .iter()
+        .map(|_| "?")
+        .collect::<Vec<_>>()
+        .join(", ");
+    conn.execute(
+        &format!(
+            "DELETE FROM catalog_cars
+             WHERE id NOT IN ({car_placeholders})
+               AND id NOT IN (SELECT DISTINCT car_id FROM rounds)"
+        ),
+        rusqlite::params_from_iter(car_ids.iter()),
+    )
+    .map_err(|e| e.to_string())?;
+
+    let track_ids: Vec<String> = tracks.iter().map(|t| t.id.clone()).collect();
+    let track_placeholders = track_ids
+        .iter()
+        .map(|_| "?")
+        .collect::<Vec<_>>()
+        .join(", ");
+    conn.execute(
+        &format!(
+            "DELETE FROM catalog_tracks
+             WHERE id NOT IN ({track_placeholders})
+               AND id NOT IN (SELECT DISTINCT track_id FROM rounds)"
+        ),
+        rusqlite::params_from_iter(track_ids.iter()),
+    )
+    .map_err(|e| e.to_string())?;
+
     Ok(())
 }
 

@@ -1,17 +1,372 @@
 [
-  { "id": "ferrari_296_gt3", "name": "Ferrari 296 GT3", "class_name": "GT3" },
-  { "id": "porsche_992_gt3_r", "name": "Porsche 992 GT3 R", "class_name": "GT3" },
-  { "id": "bmw_m4_gt3", "name": "BMW M4 GT3", "class_name": "GT3" },
-  { "id": "mercedes_amg_gt3_evo", "name": "Mercedes-AMG GT3 Evo", "class_name": "GT3" },
-  { "id": "lamborghini_huracan_gt3_evo2", "name": "Lamborghini Huracán GT3 Evo2", "class_name": "GT3" },
-  { "id": "mclaren_720s_gt3_evo", "name": "McLaren 720S GT3 Evo", "class_name": "GT3" },
-  { "id": "audi_r8_lms_evo_ii", "name": "Audi R8 LMS Evo II", "class_name": "GT3" },
-  { "id": "ford_mustang_gt3", "name": "Ford Mustang GT3", "class_name": "GT3" },
-  { "id": "porsche_992_cup", "name": "Porsche 992 Cup", "class_name": "Cup" },
-  { "id": "bmw_m2_cs_racing", "name": "BMW M2 CS Racing", "class_name": "TCR" },
-  { "id": "abarth_500_assetto", "name": "Abarth 500 Assetto Corse", "class_name": "Touring" },
-  { "id": "mazda_mx5_nd", "name": "Mazda MX-5 ND", "class_name": "Road" },
-  { "id": "honda_s2000", "name": "Honda S2000", "class_name": "Road" },
-  { "id": "ferrari_488_challenge_evo", "name": "Ferrari 488 Challenge Evo", "class_name": "Challenge" },
-  { "id": "lotus_emira", "name": "Lotus Emira", "class_name": "Road" }
+  {
+    "id": "alfa_romeo_giulia_sprint_gta",
+    "name": "Alfa Romeo Giulia Sprint GTA",
+    "class_name": "Historic"
+  },
+  {
+    "id": "audi_r8_lms_gt2",
+    "name": "Audi R8 LMS GT2",
+    "class_name": "GT2"
+  },
+  {
+    "id": "audi_r8_lms_gt3_evo_ii",
+    "name": "Audi R8 LMS GT3 Evo II",
+    "class_name": "GT3"
+  },
+  {
+    "id": "audi_r8_lms_gt4_evo",
+    "name": "Audi R8 LMS GT4 Evo",
+    "class_name": "GT4"
+  },
+  {
+    "id": "bmw_m2_cs_racing",
+    "name": "BMW M2 CS Racing",
+    "class_name": "Cup"
+  },
+  {
+    "id": "bmw_m4_gt3_evo",
+    "name": "BMW M4 GT3 EVO",
+    "class_name": "GT3"
+  },
+  {
+    "id": "caterham_academy",
+    "name": "Caterham Academy",
+    "class_name": "Cup"
+  },
+  {
+    "id": "ferrari_296_gt3",
+    "name": "Ferrari 296 GT3",
+    "class_name": "GT3"
+  },
+  {
+    "id": "ferrari_488_challenge_evo",
+    "name": "Ferrari 488 Challenge Evo",
+    "class_name": "Challenge"
+  },
+  {
+    "id": "ferrari_f2004",
+    "name": "Ferrari F2004",
+    "class_name": "Formula"
+  },
+  {
+    "id": "ferrari_f40_lm",
+    "name": "Ferrari F40 LM",
+    "class_name": "Historic"
+  },
+  {
+    "id": "ferrari_sf25",
+    "name": "Ferrari SF-25",
+    "class_name": "Formula"
+  },
+  {
+    "id": "ford_mustang_gt3",
+    "name": "Ford Mustang GT3",
+    "class_name": "GT3"
+  },
+  {
+    "id": "ktm_xbow_gt2",
+    "name": "KTM X-Bow GT2",
+    "class_name": "GT2"
+  },
+  {
+    "id": "ktm_xbow_gt4",
+    "name": "KTM X-Bow GT4",
+    "class_name": "GT4"
+  },
+  {
+    "id": "lamborghini_huracan_super_trofeo_evo2",
+    "name": "Lamborghini Huracán Super Trofeo EVO2",
+    "class_name": "Challenge"
+  },
+  {
+    "id": "maserati_gt2",
+    "name": "Maserati GT2",
+    "class_name": "GT2"
+  },
+  {
+    "id": "mazda_mx5_nd_cup",
+    "name": "Mazda MX-5 ND Cup",
+    "class_name": "Cup"
+  },
+  {
+    "id": "mercedes_amg_gt2",
+    "name": "Mercedes-AMG GT2",
+    "class_name": "GT2"
+  },
+  {
+    "id": "porsche_718_cayman_gt4_clubsport",
+    "name": "Porsche 718 Cayman GT4 Clubsport",
+    "class_name": "GT4"
+  },
+  {
+    "id": "porsche_911_gt3_cup_992",
+    "name": "Porsche 911 GT3 Cup (992)",
+    "class_name": "Cup"
+  },
+  {
+    "id": "porsche_935",
+    "name": "Porsche 935",
+    "class_name": "GT2"
+  },
+  {
+    "id": "porsche_991_gt2_rs_clubsport_evo",
+    "name": "Porsche 991II GT2 RS Clubsport Evo",
+    "class_name": "GT2"
+  },
+  {
+    "id": "porsche_992_gt3_r_rennsport",
+    "name": "Porsche 911 GT3 R Rennsport (992)",
+    "class_name": "GT3"
+  },
+  {
+    "id": "abarth_695_biposto",
+    "name": "Abarth 695 Biposto",
+    "class_name": "Road"
+  },
+  {
+    "id": "alfa_romeo_75_turbo_evoluzione",
+    "name": "Alfa Romeo 75 1.8 Turbo Evoluzione",
+    "class_name": "Road"
+  },
+  {
+    "id": "alfa_romeo_giulia_gtam",
+    "name": "Alfa Romeo Giulia GTAm",
+    "class_name": "Road"
+  },
+  {
+    "id": "alfa_romeo_junior_elettrica_veloce",
+    "name": "Alfa Romeo Junior Elettrica Veloce",
+    "class_name": "Road"
+  },
+  {
+    "id": "alpine_a110_s",
+    "name": "Alpine A110 S",
+    "class_name": "Road"
+  },
+  {
+    "id": "alpine_a290_beta",
+    "name": "Alpine A290_β",
+    "class_name": "Road"
+  },
+  {
+    "id": "audi_r8_v10_performance_quattro",
+    "name": "Audi R8 V10 performance quattro",
+    "class_name": "Road"
+  },
+  {
+    "id": "audi_rs3_sportback",
+    "name": "Audi RS 3 Sportback",
+    "class_name": "Road"
+  },
+  {
+    "id": "audi_rs6_avant",
+    "name": "Audi RS 6 Avant",
+    "class_name": "Road"
+  },
+  {
+    "id": "audi_sport_quattro",
+    "name": "Audi Sport quattro",
+    "class_name": "Road"
+  },
+  {
+    "id": "bmw_m2_coupe_g87",
+    "name": "BMW M2 Coupe (G87)",
+    "class_name": "Road"
+  },
+  {
+    "id": "bmw_m3_e46_csl",
+    "name": "BMW M3 E46 CSL",
+    "class_name": "Road"
+  },
+  {
+    "id": "bmw_m3_sport_evo_e30",
+    "name": "BMW M3 Sport Evo (E30)",
+    "class_name": "Road"
+  },
+  {
+    "id": "bmw_m4_csl_g82",
+    "name": "BMW M4 CSL G82",
+    "class_name": "Road"
+  },
+  {
+    "id": "bmw_m8_competition",
+    "name": "BMW M8 Competition",
+    "class_name": "Road"
+  },
+  {
+    "id": "caterham_485_csr",
+    "name": "Caterham 485 CSR",
+    "class_name": "Road"
+  },
+  {
+    "id": "chevrolet_camaro_zl1",
+    "name": "Chevrolet Camaro ZL1",
+    "class_name": "Road"
+  },
+  {
+    "id": "dallara_exp",
+    "name": "Dallara EXP",
+    "class_name": "Road"
+  },
+  {
+    "id": "dallara_stradale",
+    "name": "Dallara Stradale",
+    "class_name": "Road"
+  },
+  {
+    "id": "ferrari_288_gto",
+    "name": "Ferrari 288 GTO",
+    "class_name": "Road"
+  },
+  {
+    "id": "ferrari_296_gtb",
+    "name": "Ferrari 296 GTB",
+    "class_name": "Road"
+  },
+  {
+    "id": "ferrari_daytona_sp3",
+    "name": "Ferrari Daytona SP3",
+    "class_name": "Road"
+  },
+  {
+    "id": "ford_escort_rs_cosworth",
+    "name": "Ford Escort RS Cosworth",
+    "class_name": "Road"
+  },
+  {
+    "id": "honda_nsx_r",
+    "name": "Honda NSX-R",
+    "class_name": "Road"
+  },
+  {
+    "id": "honda_s2000",
+    "name": "Honda S-2000",
+    "class_name": "Road"
+  },
+  {
+    "id": "hyundai_i30_n",
+    "name": "Hyundai i30 N Hatchback",
+    "class_name": "Road"
+  },
+  {
+    "id": "lamborghini_countach",
+    "name": "Lamborghini Countach",
+    "class_name": "Road"
+  },
+  {
+    "id": "lamborghini_huracan_sto",
+    "name": "Lamborghini Huracán STO",
+    "class_name": "Road"
+  },
+  {
+    "id": "lancia_delta_hf_integrale_evo2",
+    "name": "Lancia Delta HF Integrale Evoluzione II",
+    "class_name": "Road"
+  },
+  {
+    "id": "lotus_emira",
+    "name": "Lotus Emira",
+    "class_name": "Road"
+  },
+  {
+    "id": "lotus_exige_v6_cup",
+    "name": "Lotus Exige V6 Cup",
+    "class_name": "Road"
+  },
+  {
+    "id": "mazda_mx5_na",
+    "name": "Mazda MX-5 NA",
+    "class_name": "Road"
+  },
+  {
+    "id": "mazda_rx7_fd_spirit_r",
+    "name": "Mazda RX-7 FD Spirit R (Type A)",
+    "class_name": "Road"
+  },
+  {
+    "id": "mercedes_190e_amg_evo_ii",
+    "name": "Mercedes-Benz 190E AMG 2.5-16 Evo II",
+    "class_name": "Road"
+  },
+  {
+    "id": "mini_john_cooper_s_mk_vi",
+    "name": "Mini John Cooper S Mk VI",
+    "class_name": "Road"
+  },
+  {
+    "id": "nissan_datsun_240z",
+    "name": "Nissan Datsun 240Z (S30)",
+    "class_name": "Road"
+  },
+  {
+    "id": "nissan_datsun_240z_tuned",
+    "name": "Nissan Datsun 240Z (S30) Tuned",
+    "class_name": "Road"
+  },
+  {
+    "id": "peugeot_205_t16",
+    "name": "Peugeot 205 T16",
+    "class_name": "Road"
+  },
+  {
+    "id": "porsche_718_cayman_gt4_rs",
+    "name": "Porsche 718 Cayman GT4 RS",
+    "class_name": "Road"
+  },
+  {
+    "id": "porsche_911_992_gt3_rs",
+    "name": "Porsche 911 (992) GT3 RS",
+    "class_name": "Road"
+  },
+  {
+    "id": "porsche_911_turbo_964",
+    "name": "Porsche 911 Turbo 3.6 (964)",
+    "class_name": "Road"
+  },
+  {
+    "id": "renault_5_gt_turbo",
+    "name": "Renault 5 GT Turbo",
+    "class_name": "Road"
+  },
+  {
+    "id": "toyota_ae86",
+    "name": "Toyota AE86",
+    "class_name": "Road"
+  },
+  {
+    "id": "toyota_ae86_tuned",
+    "name": "Toyota AE86 Tuned",
+    "class_name": "Road"
+  },
+  {
+    "id": "toyota_gr86",
+    "name": "Toyota GR86",
+    "class_name": "Road"
+  },
+  {
+    "id": "toyota_supra_turbo_rz",
+    "name": "Toyota Supra Turbo RZ",
+    "class_name": "Road"
+  },
+  {
+    "id": "toyota_supra_turbo_rz_drift",
+    "name": "Toyota Supra Turbo RZ V2 DRIFT",
+    "class_name": "Road"
+  },
+  {
+    "id": "volkswagen_golf_8_gti_clubsport",
+    "name": "Volkswagen Golf 8 GTI Clubsport",
+    "class_name": "Road"
+  },
+  {
+    "id": "volkswagen_golf_8_r",
+    "name": "Volkswagen Golf 8 R",
+    "class_name": "Road"
+  },
+  {
+    "id": "volkswagen_golf_gti_mk1",
+    "name": "Volkswagen Golf GTI MK1",
+    "class_name": "Road"
+  }
 ]
