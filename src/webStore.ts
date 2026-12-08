@@ -8,6 +8,7 @@ import type {
   RaceLap,
   Round,
   RoundDetail,
+  RoundSettingsDraft,
   SessionEntry,
   SessionResult,
 } from "./types";
@@ -75,6 +76,28 @@ function latestResult(
   return [...store.results]
     .reverse()
     .find((r) => r.round_id === roundId && r.session_type === sessionType);
+}
+
+function applyRoundSettings(round: Round, draft: RoundSettingsDraft) {
+  const customized = Boolean(draft.customized);
+  round.customized = customized;
+  if (!customized) {
+    round.practice_minutes = null;
+    round.qualifying_minutes = null;
+    round.race_laps = null;
+    round.ai_skill_min = null;
+    round.ai_skill_max = null;
+    round.opponent_count = null;
+    round.one_make = null;
+    return;
+  }
+  round.practice_minutes = draft.practice_minutes ?? null;
+  round.qualifying_minutes = draft.qualifying_minutes ?? null;
+  round.race_laps = draft.race_laps ?? null;
+  round.ai_skill_min = draft.ai_skill_min ?? null;
+  round.ai_skill_max = draft.ai_skill_max ?? null;
+  round.opponent_count = draft.opponent_count ?? null;
+  round.one_make = draft.one_make ?? null;
 }
 
 function enrichRound(store: Store, r: Round): Round {
@@ -165,14 +188,16 @@ export const webStore = {
         };
         store.campaigns.push(campaign);
         input.rounds.forEach((seed, index) => {
-          store.rounds.push({
+          const round: Round = {
             id: uid(),
             campaign_id: id,
             round_index: index + 1,
             track_id: seed.track_id,
             car_id: seed.car_id,
             unlock_state: "unlocked",
-          });
+          };
+          applyRoundSettings(round, seed);
+          store.rounds.push(round);
         });
         save(store);
         return withFlags(store, campaign);
@@ -217,17 +242,20 @@ export const webStore = {
             round.round_index = index + 1;
             round.track_id = draft.track_id;
             round.car_id = draft.car_id;
+            applyRoundSettings(round, draft);
             keepIds.push(round.id);
           } else {
             const id = uid();
-            store.rounds.push({
+            const round: Round = {
               id,
               campaign_id: input.id,
               round_index: index + 1,
               track_id: draft.track_id,
               car_id: draft.car_id,
               unlock_state: "unlocked",
-            });
+            };
+            applyRoundSettings(round, draft);
+            store.rounds.push(round);
             keepIds.push(id);
           }
         });
@@ -297,6 +325,14 @@ export const webStore = {
             track_id: round.track_id,
             car_id: round.car_id,
             unlock_state: "unlocked",
+            customized: round.customized,
+            practice_minutes: round.practice_minutes,
+            qualifying_minutes: round.qualifying_minutes,
+            race_laps: round.race_laps,
+            ai_skill_min: round.ai_skill_min,
+            ai_skill_max: round.ai_skill_max,
+            opponent_count: round.opponent_count,
+            one_make: round.one_make,
           });
         });
         save(store);

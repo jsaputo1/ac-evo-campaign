@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { api } from "../api";
-import { formatMs, podiumClass } from "../lib/format";
+import { formatMs, podiumClass, roundSettings, settingsSummary } from "../lib/format";
 import type { Campaign, Round } from "../types";
 import { HeartButton } from "./HeartButton";
 
@@ -142,15 +142,27 @@ export function CampaignListRow({
               const raced =
                 round.unlock_state === "completed" ||
                 (round.race_position != null && round.race_position >= 1);
+              const session = roundSettings(campaign, round);
               return (
-                <div className="round-preview" key={round.id}>
+                <div
+                  className={`round-preview${round.customized ? " is-custom" : ""}`}
+                  key={round.id}
+                >
                   <div className="round-preview-meta">
-                    <strong>
-                      Round {round.round_index}: {round.track_name} (
-                      {round.track_layout})
-                    </strong>
+                    <div className="round-head">
+                      <strong>
+                        Round {round.round_index}: {round.track_name} (
+                        {round.track_layout})
+                      </strong>
+                      {round.customized ? (
+                        <span className="badge badge-custom">Custom</span>
+                      ) : null}
+                    </div>
                     <span className="muted">
                       {round.car_name} · {round.car_class}
+                      {round.customized
+                        ? ` · ${settingsSummary(session)}`
+                        : ""}
                       {showResults && round.practice_best_ms != null
                         ? ` · Practice ${formatMs(round.practice_best_ms)}`
                         : ""}

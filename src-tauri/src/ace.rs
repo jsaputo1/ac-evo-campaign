@@ -78,6 +78,7 @@ pub fn write_race_weekend_session(
         round.car_name.as_deref(),
     )?;
 
+    let settings = crate::models::SessionSettings::for_round(campaign, round);
     let written = gamemode::write_race_weekend_gamemode(&base, campaign, round)?;
 
     let out_dir = base.join("ACE Campaign").join("sessions");
@@ -106,14 +107,14 @@ pub fn write_race_weekend_session(
             "aceModel": car_model,
         },
         "ai": {
-            "difficulty": campaign.ai_difficulty,
-            "opponentCount": campaign.opponent_count,
-            "oneMake": campaign.one_make
+            "difficulty": settings.ai_difficulty,
+            "opponentCount": settings.opponent_count,
+            "oneMake": settings.one_make
         },
         "sessions": {
-            "practice": { "durationMinutes": campaign.practice_minutes },
-            "qualifying": { "durationMinutes": campaign.qualifying_minutes },
-            "race": { "laps": campaign.race_laps, "durationType": "Laps" }
+            "practice": { "durationMinutes": settings.practice_minutes },
+            "qualifying": { "durationMinutes": settings.qualifying_minutes },
+            "race": { "laps": settings.race_laps, "durationType": "Laps" }
         }
     });
 
@@ -135,12 +136,12 @@ pub fn write_race_weekend_session(
         written.track_label,
         round.car_name.as_deref().unwrap_or(&round.car_id),
         car_model,
-        campaign.practice_minutes,
-        campaign.qualifying_minutes,
-        campaign.race_laps,
-        campaign.opponent_count,
-        campaign.ai_skill_min,
-        campaign.ai_skill_max
+        settings.practice_minutes,
+        settings.qualifying_minutes,
+        settings.race_laps,
+        settings.opponent_count,
+        settings.ai_skill_min,
+        settings.ai_skill_max
     );
 
     Ok((written.path, msg, Some(car_model)))

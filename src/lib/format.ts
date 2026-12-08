@@ -46,3 +46,60 @@ export function podiumClass(position: number | null | undefined): string {
   if (position === 3) return "result-mark result-p3";
   return "result-mark result-px";
 }
+
+export type SessionSettings = {
+  practice_minutes: number;
+  qualifying_minutes: number;
+  race_laps: number;
+  ai_skill_min: number;
+  ai_skill_max: number;
+  opponent_count: number;
+  one_make: boolean;
+};
+
+export function settingsSummary(s: SessionSettings): string {
+  return `${s.practice_minutes}m / ${s.qualifying_minutes}m / ${s.race_laps} laps · AI ${s.ai_skill_min}–${s.ai_skill_max}% · ${s.opponent_count} opponents${s.one_make ? " · one-make" : ""}`;
+}
+
+export function roundSettings(
+  campaign: {
+    practice_minutes: number;
+    qualifying_minutes: number;
+    race_laps: number;
+    ai_skill_min: number;
+    ai_skill_max: number;
+    opponent_count: number;
+    one_make: boolean;
+  },
+  round?: {
+    customized?: boolean;
+    practice_minutes?: number | null;
+    qualifying_minutes?: number | null;
+    race_laps?: number | null;
+    ai_skill_min?: number | null;
+    ai_skill_max?: number | null;
+    opponent_count?: number | null;
+    one_make?: boolean | null;
+  } | null,
+): SessionSettings {
+  if (!round?.customized) {
+    return {
+      practice_minutes: campaign.practice_minutes,
+      qualifying_minutes: campaign.qualifying_minutes,
+      race_laps: campaign.race_laps,
+      ai_skill_min: campaign.ai_skill_min,
+      ai_skill_max: campaign.ai_skill_max,
+      opponent_count: campaign.opponent_count,
+      one_make: campaign.one_make,
+    };
+  }
+  return {
+    practice_minutes: round.practice_minutes ?? campaign.practice_minutes,
+    qualifying_minutes: round.qualifying_minutes ?? campaign.qualifying_minutes,
+    race_laps: round.race_laps ?? campaign.race_laps,
+    ai_skill_min: round.ai_skill_min ?? campaign.ai_skill_min,
+    ai_skill_max: round.ai_skill_max ?? campaign.ai_skill_max,
+    opponent_count: round.opponent_count ?? campaign.opponent_count,
+    one_make: round.one_make ?? campaign.one_make,
+  };
+}

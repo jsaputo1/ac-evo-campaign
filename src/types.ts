@@ -46,6 +46,14 @@ export interface Round {
   race_position?: number | null;
   qualifying_position?: number | null;
   practice_best_ms?: number | null;
+  customized?: boolean;
+  practice_minutes?: number | null;
+  qualifying_minutes?: number | null;
+  race_laps?: number | null;
+  ai_skill_min?: number | null;
+  ai_skill_max?: number | null;
+  opponent_count?: number | null;
+  one_make?: boolean | null;
 }
 
 export interface SessionResult {
@@ -100,7 +108,21 @@ export interface CreateCampaignInput {
   ai_skill_max: number;
   opponent_count: number;
   one_make: boolean;
-  rounds: Array<{ track_id: string; car_id: string }>;
+  rounds: Array<RoundSettingsDraft>;
+}
+
+export interface RoundSettingsDraft {
+  id?: string;
+  track_id: string;
+  car_id: string;
+  customized?: boolean;
+  practice_minutes?: number | null;
+  qualifying_minutes?: number | null;
+  race_laps?: number | null;
+  ai_skill_min?: number | null;
+  ai_skill_max?: number | null;
+  opponent_count?: number | null;
+  one_make?: boolean | null;
 }
 
 export interface UpdateCampaignInput {
@@ -114,7 +136,7 @@ export interface UpdateCampaignInput {
   ai_skill_max: number;
   opponent_count: number;
   one_make: boolean;
-  rounds: Array<{ id?: string; track_id: string; car_id: string }>;
+  rounds: RoundSettingsDraft[];
 }
 
 export interface ManualResultInput {

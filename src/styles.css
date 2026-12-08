@@ -347,6 +347,54 @@ button {
   background: #fff;
 }
 
+.round-row.is-custom,
+.round-preview.is-custom {
+  border-color: #c45c12;
+  background: linear-gradient(90deg, rgba(224, 122, 31, 0.18), transparent 58%);
+  box-shadow: inset 4px 0 0 #e07a1f;
+}
+
+.round-row.is-custom {
+  align-items: start;
+}
+
+.round-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.round-head .panel-title {
+  margin: 0;
+}
+
+.round-customize {
+  margin-top: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.round-customize-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-weight: 700;
+  cursor: pointer;
+  width: fit-content;
+}
+
+.round-custom-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  padding: 0.75rem 0.8rem;
+  border: 1px dashed #c45c12;
+  border-radius: 8px;
+  background: rgba(224, 122, 31, 0.08);
+}
+
 .round-preview-meta {
   display: flex;
   flex-direction: column;
@@ -457,6 +505,11 @@ button {
 .badge-done {
   background: rgba(42, 49, 64, 0.1);
   color: var(--asphalt);
+}
+
+.badge-custom {
+  background: #e07a1f;
+  color: #fff;
 }
 
 .success {

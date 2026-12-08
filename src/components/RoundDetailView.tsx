@@ -4,6 +4,7 @@ import {
   driverLabel,
   formatMs,
   parseLapTime,
+  roundSettings,
   unlockBadgeClass,
   unlockLabel,
 } from "../lib/format";
@@ -150,6 +151,7 @@ export function RoundDetailView({
   }
 
   const { round, results, race_laps, entries } = detail;
+  const session = roundSettings(campaign, round);
   const practiceResult = results.find((r) => r.session_type === "practice");
   const qualiResult = results.find((r) => r.session_type === "qualifying");
   const race = [...results].reverse().find((r) => r.session_type === "race");
@@ -159,13 +161,19 @@ export function RoundDetailView({
       <section className="panel">
         <div className="section-head">
           <div>
-            <h2 className="panel-title">
-              Round {round.round_index}: {round.track_name} ({round.track_layout})
-            </h2>
+            <div className="round-head">
+              <h2 className="panel-title">
+                Round {round.round_index}: {round.track_name} ({round.track_layout})
+              </h2>
+              {round.customized ? (
+                <span className="badge badge-custom">Custom</span>
+              ) : null}
+            </div>
             <p className="panel-copy">
-              {round.car_name} · {campaign.practice_minutes}m practice ·{" "}
-              {campaign.qualifying_minutes}m quali · {campaign.race_laps} laps ·
-              AI {campaign.ai_skill_min}–{campaign.ai_skill_max}%
+              {round.car_name} · {session.practice_minutes}m practice ·{" "}
+              {session.qualifying_minutes}m quali · {session.race_laps} laps ·
+              AI {session.ai_skill_min}–{session.ai_skill_max}%
+              {session.one_make ? " · one-make" : ""}
             </p>
             <span className={unlockBadgeClass(round.unlock_state)}>
               {unlockLabel(round.unlock_state)}

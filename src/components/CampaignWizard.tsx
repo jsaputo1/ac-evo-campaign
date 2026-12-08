@@ -4,10 +4,23 @@ import type {
   CatalogCar,
   CatalogTrack,
   CreateCampaignInput,
+  RoundSettingsDraft,
   UpdateCampaignInput,
 } from "../types";
 
-type RoundDraft = { id?: string; track_id: string; car_id: string };
+type RoundDraft = {
+  id?: string;
+  track_id: string;
+  car_id: string;
+  customized?: boolean;
+  practice_minutes?: number;
+  qualifying_minutes?: number;
+  race_laps?: number;
+  ai_skill_min?: number;
+  ai_skill_max?: number;
+  opponent_count?: number;
+  one_make?: boolean;
+};
 
 const defaultSettings = {
   name: "",
@@ -74,6 +87,16 @@ export function CampaignWizard({
                   id: r.id,
                   track_id: r.track_id,
                   car_id: r.car_id,
+                  customized: Boolean(r.customized),
+                  practice_minutes:
+                    r.practice_minutes ?? campaign.practice_minutes,
+                  qualifying_minutes:
+                    r.qualifying_minutes ?? campaign.qualifying_minutes,
+                  race_laps: r.race_laps ?? campaign.race_laps,
+                  ai_skill_min: r.ai_skill_min ?? campaign.ai_skill_min,
+                  ai_skill_max: r.ai_skill_max ?? campaign.ai_skill_max,
+                  opponent_count: r.opponent_count ?? campaign.opponent_count,
+                  one_make: r.one_make ?? campaign.one_make,
                 }))
               : [
                   {
@@ -109,6 +132,48 @@ export function CampaignWizard({
     );
   }
 
+  function toggleCustomize(index: number, checked: boolean) {
+    if (!checked) {
+      updateRound(index, { customized: false });
+      return;
+    }
+    updateRound(index, {
+      customized: true,
+      practice_minutes: settings.practice_minutes,
+      qualifying_minutes: settings.qualifying_minutes,
+      race_laps: settings.race_laps,
+      ai_skill_min: settings.ai_skill_min,
+      ai_skill_max: settings.ai_skill_max,
+      opponent_count: settings.opponent_count,
+      one_make: settings.one_make,
+    });
+  }
+
+  function roundPayload(round: RoundDraft): RoundSettingsDraft {
+    if (!round.customized) {
+      return {
+        id: round.id,
+        track_id: round.track_id,
+        car_id: round.car_id,
+        customized: false,
+      };
+    }
+    return {
+      id: round.id,
+      track_id: round.track_id,
+      car_id: round.car_id,
+      customized: true,
+      practice_minutes: round.practice_minutes ?? settings.practice_minutes,
+      qualifying_minutes:
+        round.qualifying_minutes ?? settings.qualifying_minutes,
+      race_laps: round.race_laps ?? settings.race_laps,
+      ai_skill_min: round.ai_skill_min ?? settings.ai_skill_min,
+      ai_skill_max: round.ai_skill_max ?? settings.ai_skill_max,
+      opponent_count: round.opponent_count ?? settings.opponent_count,
+      one_make: round.one_make ?? settings.one_make,
+    };
+  }
+
   async function randomize() {
     if (
       editing &&
@@ -135,14 +200,14 @@ export function CampaignWizard({
         const input: UpdateCampaignInput = {
           id: campaignId,
           ...settings,
-          rounds,
+          rounds: rounds.map(roundPayload),
         };
         const campaign = await api.updateCampaign(input);
         onSaved(campaign.id);
       } else {
         const input: CreateCampaignInput = {
           ...settings,
-          rounds,
+          rounds: rounds.map(roundPayload),
         };
         const campaign = await api.createCampaign(input);
         onSaved(campaign.id);
@@ -164,7 +229,7 @@ export function CampaignWizard({
           <p className="panel-copy">
             {editing
               ? "Change settings, cars, tracks, or laps even while the campaign is in progress. Recorded results stay on rounds you keep."
-              : "Shared session settings apply to every round. Choose car and track per round."}
+              : "Shared session settings apply to every round unless you customize a round."}
           </p>
         </div>
         <button className="btn btn-secondary" type="button" onClick={onCancel}>
@@ -322,7 +387,8 @@ export function CampaignWizard({
             <div>
               <h3 className="panel-title">Rounds</h3>
               <p className="panel-copy">
-                Each round is Practice + Qualifying + Race.
+                Each round is Practice + Qualifying + Race. Check Customize to
+                override laps, AI, or session times for that round.
                 {editing
                   ? " Removing a round deletes its recorded results."
                   : ""}
@@ -365,9 +431,17 @@ export function CampaignWizard({
 
           <div className="list">
             {rounds.map((round, index) => (
-              <div className="round-row" key={round.id ?? `new-${index}`}>
+              <div
+                className={`round-row${round.customized ? " is-custom" : ""}`}
+                key={round.id ?? `new-${index}`}
+              >
                 <div className="round-meta" style={{ width: "100%" }}>
-                  <strong>Round {index + 1}</strong>
+                  <div className="round-head">
+                    <strong>Round {index + 1}</strong>
+                    {round.customized ? (
+                      <span className="badge badge-custom">Custom</span>
+                    ) : null}
+                  </div>
                   <div className="grid-2" style={{ marginTop: "0.55rem" }}>
                     <div className="field">
                       <label>Track</label>
@@ -399,6 +473,31 @@ export function CampaignWizard({
                         ))}
                       </select>
                     </div>
+                  </div>
+                  <div className="round-customize">
+                    <label className="round-customize-toggle">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(round.customized)}
+                        onChange={(e) =>
+                          toggleCustomize(index, e.target.checked)
+                        }
+                      />
+                      Customize
+                    </label>
+                    {round.customized ? (
+                      <RoundSessionFields
+                        round={round}
+                        onChange={(patch) => updateRound(index, patch)}
+                      />
+                    ) : (
+                      <p className="muted">
+                        Uses campaign settings: {settings.practice_minutes}m /{" "}
+                        {settings.qualifying_minutes}m / {settings.race_laps}{" "}
+                        laps · AI {settings.ai_skill_min}–{settings.ai_skill_max}
+                        %
+                      </p>
+                    )}
                   </div>
                 </div>
                 <div className="row-actions">
@@ -437,5 +536,103 @@ export function CampaignWizard({
       </div>
       )}
     </section>
+  );
+}
+
+function RoundSessionFields({
+  round,
+  onChange,
+}: {
+  round: RoundDraft;
+  onChange: (patch: Partial<RoundDraft>) => void;
+}) {
+  return (
+    <div className="round-custom-fields">
+      <div className="grid-3">
+        <div className="field">
+          <label>Practice (min)</label>
+          <input
+            type="number"
+            min={1}
+            value={round.practice_minutes ?? 15}
+            onChange={(e) =>
+              onChange({ practice_minutes: Number(e.target.value) })
+            }
+          />
+        </div>
+        <div className="field">
+          <label>Qualifying (min)</label>
+          <input
+            type="number"
+            min={1}
+            value={round.qualifying_minutes ?? 10}
+            onChange={(e) =>
+              onChange({ qualifying_minutes: Number(e.target.value) })
+            }
+          />
+        </div>
+        <div className="field">
+          <label>Race laps</label>
+          <input
+            type="number"
+            min={1}
+            value={round.race_laps ?? 12}
+            onChange={(e) => onChange({ race_laps: Number(e.target.value) })}
+          />
+        </div>
+      </div>
+      <div className="grid-3">
+        <div className="field">
+          <label>AI skill min %</label>
+          <input
+            type="number"
+            min={0}
+            max={100}
+            value={round.ai_skill_min ?? 80}
+            onChange={(e) => {
+              const lo = Number(e.target.value);
+              const hi = Math.max(lo, round.ai_skill_max ?? lo);
+              onChange({ ai_skill_min: lo, ai_skill_max: hi });
+            }}
+          />
+        </div>
+        <div className="field">
+          <label>AI skill max %</label>
+          <input
+            type="number"
+            min={0}
+            max={100}
+            value={round.ai_skill_max ?? 90}
+            onChange={(e) => {
+              const hi = Number(e.target.value);
+              const lo = Math.min(round.ai_skill_min ?? hi, hi);
+              onChange({ ai_skill_min: lo, ai_skill_max: hi });
+            }}
+          />
+        </div>
+        <div className="field">
+          <label>Opponents</label>
+          <input
+            type="number"
+            min={0}
+            max={30}
+            value={round.opponent_count ?? 19}
+            onChange={(e) =>
+              onChange({ opponent_count: Number(e.target.value) })
+            }
+          />
+        </div>
+        <div className="field">
+          <label>Grid</label>
+          <select
+            value={round.one_make ? "one" : "mixed"}
+            onChange={(e) => onChange({ one_make: e.target.value === "one" })}
+          >
+            <option value="one">One-make</option>
+            <option value="mixed">Mixed class</option>
+          </select>
+        </div>
+      </div>
+    </div>
   );
 }

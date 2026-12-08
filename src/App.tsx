@@ -4,7 +4,12 @@ import { CampaignWizard } from "./components/CampaignWizard";
 import { CampaignListRow } from "./components/CampaignListRow";
 import { HeartButton } from "./components/HeartButton";
 import { RoundDetailView } from "./components/RoundDetailView";
-import { unlockBadgeClass, unlockLabel } from "./lib/format";
+import {
+  roundSettings,
+  settingsSummary,
+  unlockBadgeClass,
+  unlockLabel,
+} from "./lib/format";
 import type { Campaign, Round } from "./types";
 import "./styles.css";
 
@@ -299,14 +304,25 @@ export default function App() {
 
             <div className="list">
               {rounds.map((round) => (
-                <div className="round-row" key={round.id}>
+                <div
+                  className={`round-row${round.customized ? " is-custom" : ""}`}
+                  key={round.id}
+                >
                   <div className="round-meta">
-                    <strong>
-                      Round {round.round_index}: {round.track_name} (
-                      {round.track_layout})
-                    </strong>
+                    <div className="round-head">
+                      <strong>
+                        Round {round.round_index}: {round.track_name} (
+                        {round.track_layout})
+                      </strong>
+                      {round.customized ? (
+                        <span className="badge badge-custom">Custom</span>
+                      ) : null}
+                    </div>
                     <span className="muted">
                       {round.car_name} · {round.car_class}
+                      {round.customized
+                        ? ` · ${settingsSummary(roundSettings(campaign, round))}`
+                        : ""}
                     </span>
                     <span className={unlockBadgeClass(round.unlock_state)}>
                       {unlockLabel(round.unlock_state)}

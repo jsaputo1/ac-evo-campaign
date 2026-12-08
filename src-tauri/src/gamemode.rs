@@ -38,14 +38,15 @@ pub fn write_race_weekend_gamemode(
         round.track_layout.as_deref(),
     )?;
 
-    let practice_secs = (campaign.practice_minutes.max(1) * 60) as u64;
-    let quali_secs = (campaign.qualifying_minutes.max(1) * 60) as u64;
-    let race_laps = campaign.race_laps.max(1) as u64;
-    let opponents = campaign.opponent_count.clamp(0, AI_DRIVERS.len() as i64) as usize;
-    let mut skill_min = campaign.ai_skill_min.clamp(0, 100) as u64;
-    let mut skill_max = campaign.ai_skill_max.clamp(0, 100) as u64;
+    let settings = crate::models::SessionSettings::for_round(campaign, round);
+    let practice_secs = (settings.practice_minutes.max(1) * 60) as u64;
+    let quali_secs = (settings.qualifying_minutes.max(1) * 60) as u64;
+    let race_laps = settings.race_laps.max(1) as u64;
+    let opponents = settings.opponent_count.clamp(0, AI_DRIVERS.len() as i64) as usize;
+    let mut skill_min = settings.ai_skill_min.clamp(0, 100) as u64;
+    let mut skill_max = settings.ai_skill_max.clamp(0, 100) as u64;
     if skill_min == 0 && skill_max == 0 {
-        let mid = campaign.ai_difficulty.clamp(0, 100) as u64;
+        let mid = settings.ai_difficulty.clamp(0, 100) as u64;
         skill_min = mid.saturating_sub(5);
         skill_max = (mid + 5).min(100);
     }
@@ -78,7 +79,7 @@ pub fn write_race_weekend_gamemode(
         true,
         Some((skill_min, skill_max)),
         car,
-        campaign.one_make,
+        settings.one_make,
     );
     let qualifying = encode_session(
         "Qualifying",

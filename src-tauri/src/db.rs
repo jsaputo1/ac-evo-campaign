@@ -80,6 +80,7 @@ pub fn open_db() -> Result<Connection, String> {
     migrate_result_schema(&conn)?;
     migrate_campaign_favourite_column(&conn)?;
     migrate_campaign_ended_column(&conn)?;
+    migrate_round_settings_columns(&conn)?;
     seed_catalogs(&conn)?;
     Ok(conn)
 }
@@ -90,6 +91,18 @@ fn migrate_campaign_favourite_column(conn: &Connection) -> Result<(), String> {
 
 fn migrate_campaign_ended_column(conn: &Connection) -> Result<(), String> {
     add_column_if_missing(conn, "campaigns", "ended", "INTEGER NOT NULL DEFAULT 0")
+}
+
+fn migrate_round_settings_columns(conn: &Connection) -> Result<(), String> {
+    add_column_if_missing(conn, "rounds", "customized", "INTEGER NOT NULL DEFAULT 0")?;
+    add_column_if_missing(conn, "rounds", "practice_minutes", "INTEGER")?;
+    add_column_if_missing(conn, "rounds", "qualifying_minutes", "INTEGER")?;
+    add_column_if_missing(conn, "rounds", "race_laps", "INTEGER")?;
+    add_column_if_missing(conn, "rounds", "ai_skill_min", "INTEGER")?;
+    add_column_if_missing(conn, "rounds", "ai_skill_max", "INTEGER")?;
+    add_column_if_missing(conn, "rounds", "opponent_count", "INTEGER")?;
+    add_column_if_missing(conn, "rounds", "one_make", "INTEGER")?;
+    Ok(())
 }
 
 fn table_columns(conn: &Connection, table: &str) -> Result<Vec<String>, String> {
@@ -392,23 +405,129 @@ pub fn create_campaign(conn: &Connection, input: CreateCampaignInput) -> Result<
     .map_err(|e| e.to_string())?;
 
     for (index, seed) in input.rounds.iter().enumerate() {
-        tx.execute(
-            "INSERT INTO rounds (id, campaign_id, round_index, track_id, car_id, unlock_state)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-            params![
-                Uuid::new_v4().to_string(),
-                id,
-                index as i64 + 1,
-                seed.track_id,
-                seed.car_id,
-                "unlocked"
-            ],
-        )
-        .map_err(|e| e.to_string())?;
+        insert_round(
+            &tx,
+            &Uuid::new_v4().to_string(),
+            &id,
+            index as i64 + 1,
+            seed,
+            "unlocked",
+        )?;
     }
 
     tx.commit().map_err(|e| e.to_string())?;
     get_campaign(conn, &id)
+}
+
+fn override_sql_values(
+    draft: &RoundDraft,
+) -> (
+    i64,
+    Option<i64>,
+    Option<i64>,
+    Option<i64>,
+    Option<i64>,
+    Option<i64>,
+    Option<i64>,
+    Option<i64>,
+) {
+    if !draft.customized {
+        return (0, None, None, None, None, None, None, None);
+    }
+    let mut lo = draft.ai_skill_min.unwrap_or(80).clamp(0, 100);
+    let mut hi = draft.ai_skill_max.unwrap_or(90).clamp(0, 100);
+    if lo > hi {
+        std::mem::swap(&mut lo, &mut hi);
+    }
+    (
+        1,
+        Some(draft.practice_minutes.unwrap_or(15).max(1)),
+        Some(draft.qualifying_minutes.unwrap_or(10).max(1)),
+        Some(draft.race_laps.unwrap_or(12).max(1)),
+        Some(lo),
+        Some(hi),
+        Some(draft.opponent_count.unwrap_or(0).max(0)),
+        Some(if draft.one_make.unwrap_or(true) { 1 } else { 0 }),
+    )
+}
+
+fn insert_round(
+    tx: &rusqlite::Transaction<'_>,
+    id: &str,
+    campaign_id: &str,
+    round_index: i64,
+    draft: &RoundDraft,
+    unlock_state: &str,
+) -> Result<(), String> {
+    let (customized, practice, quali, laps, skill_min, skill_max, opponents, one_make) =
+        override_sql_values(draft);
+    tx.execute(
+        "INSERT INTO rounds
+         (id, campaign_id, round_index, track_id, car_id, unlock_state,
+          customized, practice_minutes, qualifying_minutes, race_laps,
+          ai_skill_min, ai_skill_max, opponent_count, one_make)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)",
+        params![
+            id,
+            campaign_id,
+            round_index,
+            draft.track_id,
+            draft.car_id,
+            unlock_state,
+            customized,
+            practice,
+            quali,
+            laps,
+            skill_min,
+            skill_max,
+            opponents,
+            one_make
+        ],
+    )
+    .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+fn update_round_fields(
+    tx: &rusqlite::Transaction<'_>,
+    round_id: &str,
+    campaign_id: &str,
+    round_index: i64,
+    draft: &RoundDraft,
+) -> Result<usize, String> {
+    let (customized, practice, quali, laps, skill_min, skill_max, opponents, one_make) =
+        override_sql_values(draft);
+    tx.execute(
+        "UPDATE rounds SET
+            round_index = ?1,
+            track_id = ?2,
+            car_id = ?3,
+            customized = ?4,
+            practice_minutes = ?5,
+            qualifying_minutes = ?6,
+            race_laps = ?7,
+            ai_skill_min = ?8,
+            ai_skill_max = ?9,
+            opponent_count = ?10,
+            one_make = ?11
+         WHERE id = ?12 AND campaign_id = ?13",
+        params![
+            round_index,
+            draft.track_id,
+            draft.car_id,
+            customized,
+            practice,
+            quali,
+            laps,
+            skill_min,
+            skill_max,
+            opponents,
+            one_make,
+            round_id,
+            campaign_id
+        ],
+    )
+    .map_err(|e| e.to_string())
 }
 
 fn normalize_skill(min: i64, max: i64, difficulty: i64) -> (i64, i64, i64) {
@@ -480,25 +599,14 @@ pub fn update_campaign(conn: &Connection, input: UpdateCampaignInput) -> Result<
     for (index, draft) in input.rounds.iter().enumerate() {
         let round_index = index as i64 + 1;
         if let Some(rid) = draft.id.as_ref().filter(|id| !id.is_empty()) {
-            let n = tx
-                .execute(
-                    "UPDATE rounds SET round_index = ?1, track_id = ?2, car_id = ?3
-                     WHERE id = ?4 AND campaign_id = ?5",
-                    params![round_index, draft.track_id, draft.car_id, rid, input.id],
-                )
-                .map_err(|e| e.to_string())?;
+            let n = update_round_fields(&tx, rid, &input.id, round_index, draft)?;
             if n == 0 {
                 return Err(format!("Round {rid} does not belong to this campaign"));
             }
             keep_ids.push(rid.clone());
         } else {
             let id = Uuid::new_v4().to_string();
-            tx.execute(
-                "INSERT INTO rounds (id, campaign_id, round_index, track_id, car_id, unlock_state)
-                 VALUES (?1, ?2, ?3, ?4, ?5, 'unlocked')",
-                params![id, input.id, round_index, draft.track_id, draft.car_id],
-            )
-            .map_err(|e| e.to_string())?;
+            insert_round(&tx, &id, &input.id, round_index, draft, "unlocked")?;
             keep_ids.push(id);
         }
     }
@@ -577,18 +685,27 @@ pub fn start_campaign(conn: &Connection, source_id: &str) -> Result<Campaign, St
     )
     .map_err(|e| e.to_string())?;
     for round in rounds {
-        tx.execute(
-            "INSERT INTO rounds (id, campaign_id, round_index, track_id, car_id, unlock_state)
-             VALUES (?1, ?2, ?3, ?4, ?5, 'unlocked')",
-            params![
-                Uuid::new_v4().to_string(),
-                id,
-                round.round_index,
-                round.track_id,
-                round.car_id
-            ],
-        )
-        .map_err(|e| e.to_string())?;
+        let draft = RoundDraft {
+            id: None,
+            track_id: round.track_id,
+            car_id: round.car_id,
+            customized: round.customized,
+            practice_minutes: round.practice_minutes,
+            qualifying_minutes: round.qualifying_minutes,
+            race_laps: round.race_laps,
+            ai_skill_min: round.ai_skill_min,
+            ai_skill_max: round.ai_skill_max,
+            opponent_count: round.opponent_count,
+            one_make: round.one_make,
+        };
+        insert_round(
+            &tx,
+            &Uuid::new_v4().to_string(),
+            &id,
+            round.round_index,
+            &draft,
+            "unlocked",
+        )?;
     }
     tx.commit().map_err(|e| e.to_string())?;
     get_campaign(conn, &id)
@@ -603,6 +720,9 @@ pub fn delete_campaign(conn: &Connection, id: &str) -> Result<(), String> {
 const ROUND_SELECT: &str = "
     SELECT r.id, r.campaign_id, r.round_index, r.track_id, r.car_id, r.unlock_state,
            t.name, t.layout, c.name, c.class_name,
+           COALESCE(r.customized, 0),
+           r.practice_minutes, r.qualifying_minutes, r.race_laps,
+           r.ai_skill_min, r.ai_skill_max, r.opponent_count, r.one_make,
            (SELECT sr.position FROM session_results sr
              WHERE sr.round_id = r.id AND sr.session_type = 'race'
              ORDER BY sr.created_at DESC LIMIT 1),
@@ -618,6 +738,7 @@ const ROUND_SELECT: &str = "
 ";
 
 fn map_round(r: &rusqlite::Row<'_>) -> rusqlite::Result<Round> {
+    let one_make: Option<i64> = r.get(17)?;
     Ok(Round {
         id: r.get(0)?,
         campaign_id: r.get(1)?,
@@ -629,9 +750,17 @@ fn map_round(r: &rusqlite::Row<'_>) -> rusqlite::Result<Round> {
         track_layout: r.get(7)?,
         car_name: r.get(8)?,
         car_class: r.get(9)?,
-        race_position: r.get(10)?,
-        qualifying_position: r.get(11)?,
-        practice_best_ms: r.get(12)?,
+        customized: r.get::<_, i64>(10).unwrap_or(0) != 0,
+        practice_minutes: r.get(11)?,
+        qualifying_minutes: r.get(12)?,
+        race_laps: r.get(13)?,
+        ai_skill_min: r.get(14)?,
+        ai_skill_max: r.get(15)?,
+        opponent_count: r.get(16)?,
+        one_make: one_make.map(|v| v != 0),
+        race_position: r.get(18)?,
+        qualifying_position: r.get(19)?,
+        practice_best_ms: r.get(20)?,
     })
 }
 
