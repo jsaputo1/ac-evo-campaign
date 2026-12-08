@@ -48,6 +48,12 @@ pub struct Round {
     pub track_layout: Option<String>,
     pub car_name: Option<String>,
     pub car_class: Option<String>,
+    #[serde(default)]
+    pub race_position: Option<i64>,
+    #[serde(default)]
+    pub qualifying_position: Option<i64>,
+    #[serde(default)]
+    pub practice_best_ms: Option<i64>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

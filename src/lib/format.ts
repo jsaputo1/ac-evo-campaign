@@ -39,3 +39,10 @@ export function unlockBadgeClass(state: string): string {
   if (state === "unlocked") return "badge badge-open";
   return "badge badge-locked";
 }
+
+export function podiumClass(position: number | null | undefined): string {
+  if (position === 1) return "result-mark result-p1";
+  if (position === 2) return "result-mark result-p2";
+  if (position === 3) return "result-mark result-p3";
+  return "result-mark result-px";
+}

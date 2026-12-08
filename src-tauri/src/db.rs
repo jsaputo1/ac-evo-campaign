@@ -600,33 +600,47 @@ pub fn delete_campaign(conn: &Connection, id: &str) -> Result<(), String> {
     Ok(())
 }
 
+const ROUND_SELECT: &str = "
+    SELECT r.id, r.campaign_id, r.round_index, r.track_id, r.car_id, r.unlock_state,
+           t.name, t.layout, c.name, c.class_name,
+           (SELECT sr.position FROM session_results sr
+             WHERE sr.round_id = r.id AND sr.session_type = 'race'
+             ORDER BY sr.created_at DESC LIMIT 1),
+           (SELECT sr.position FROM session_results sr
+             WHERE sr.round_id = r.id AND sr.session_type = 'qualifying'
+             ORDER BY sr.created_at DESC LIMIT 1),
+           (SELECT sr.best_time_ms FROM session_results sr
+             WHERE sr.round_id = r.id AND sr.session_type = 'practice'
+             ORDER BY sr.created_at DESC LIMIT 1)
+    FROM rounds r
+    JOIN catalog_tracks t ON t.id = r.track_id
+    JOIN catalog_cars c ON c.id = r.car_id
+";
+
+fn map_round(r: &rusqlite::Row<'_>) -> rusqlite::Result<Round> {
+    Ok(Round {
+        id: r.get(0)?,
+        campaign_id: r.get(1)?,
+        round_index: r.get(2)?,
+        track_id: r.get(3)?,
+        car_id: r.get(4)?,
+        unlock_state: r.get(5)?,
+        track_name: r.get(6)?,
+        track_layout: r.get(7)?,
+        car_name: r.get(8)?,
+        car_class: r.get(9)?,
+        race_position: r.get(10)?,
+        qualifying_position: r.get(11)?,
+        practice_best_ms: r.get(12)?,
+    })
+}
+
 pub fn list_rounds(conn: &Connection, campaign_id: &str) -> Result<Vec<Round>, String> {
     let mut stmt = conn
-        .prepare(
-            "SELECT r.id, r.campaign_id, r.round_index, r.track_id, r.car_id, r.unlock_state,
-                    t.name, t.layout, c.name, c.class_name
-             FROM rounds r
-             JOIN catalog_tracks t ON t.id = r.track_id
-             JOIN catalog_cars c ON c.id = r.car_id
-             WHERE r.campaign_id = ?1
-             ORDER BY r.round_index ASC",
-        )
+        .prepare(&format!("{ROUND_SELECT} WHERE r.campaign_id = ?1 ORDER BY r.round_index ASC"))
         .map_err(|e| e.to_string())?;
     let rows = stmt
-        .query_map(params![campaign_id], |r| {
-            Ok(Round {
-                id: r.get(0)?,
-                campaign_id: r.get(1)?,
-                round_index: r.get(2)?,
-                track_id: r.get(3)?,
-                car_id: r.get(4)?,
-                unlock_state: r.get(5)?,
-                track_name: r.get(6)?,
-                track_layout: r.get(7)?,
-                car_name: r.get(8)?,
-                car_class: r.get(9)?,
-            })
-        })
+        .query_map(params![campaign_id], map_round)
         .map_err(|e| e.to_string())?;
     rows.collect::<Result<Vec<_>, _>>()
         .map_err(|e| e.to_string())
@@ -634,27 +648,9 @@ pub fn list_rounds(conn: &Connection, campaign_id: &str) -> Result<Vec<Round>, S
 
 pub fn get_round(conn: &Connection, round_id: &str) -> Result<Round, String> {
     conn.query_row(
-        "SELECT r.id, r.campaign_id, r.round_index, r.track_id, r.car_id, r.unlock_state,
-                t.name, t.layout, c.name, c.class_name
-         FROM rounds r
-         JOIN catalog_tracks t ON t.id = r.track_id
-         JOIN catalog_cars c ON c.id = r.car_id
-         WHERE r.id = ?1",
+        &format!("{ROUND_SELECT} WHERE r.id = ?1"),
         params![round_id],
-        |r| {
-            Ok(Round {
-                id: r.get(0)?,
-                campaign_id: r.get(1)?,
-                round_index: r.get(2)?,
-                track_id: r.get(3)?,
-                car_id: r.get(4)?,
-                unlock_state: r.get(5)?,
-                track_name: r.get(6)?,
-                track_layout: r.get(7)?,
-                car_name: r.get(8)?,
-                car_class: r.get(9)?,
-            })
-        },
+        map_round,
     )
     .map_err(|e| e.to_string())
 }

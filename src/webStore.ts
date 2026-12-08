@@ -67,15 +67,31 @@ function withFlags(store: Store, campaign: Campaign): Campaign {
   };
 }
 
-function enrichRound(r: Round): Round {
+function latestResult(
+  store: Store,
+  roundId: string,
+  sessionType: SessionResult["session_type"],
+): SessionResult | undefined {
+  return [...store.results]
+    .reverse()
+    .find((r) => r.round_id === roundId && r.session_type === sessionType);
+}
+
+function enrichRound(store: Store, r: Round): Round {
   const track = TRACKS.find((t) => t.id === r.track_id);
   const car = CARS.find((c) => c.id === r.car_id);
+  const race = latestResult(store, r.id, "race");
+  const quali = latestResult(store, r.id, "qualifying");
+  const practice = latestResult(store, r.id, "practice");
   return {
     ...r,
     track_name: track?.name,
     track_layout: track?.layout,
     car_name: car?.name,
     car_class: car?.class_name,
+    race_position: race?.position ?? null,
+    qualifying_position: quali?.position ?? null,
+    practice_best_ms: practice?.best_time_ms ?? null,
   };
 }
 
@@ -92,7 +108,7 @@ function buildRoundDetail(store: Store, roundId: string): RoundDetail {
   const entries = results.flatMap((r) =>
     store.entries.filter((e) => e.result_id === r.id),
   );
-  return { round: enrichRound(round), results, entries, race_laps };
+  return { round: enrichRound(store, round), results, entries, race_laps };
 }
 
 export const webStore = {
@@ -308,7 +324,7 @@ export const webStore = {
         return store.rounds
           .filter((r) => r.campaign_id === campaignId)
           .sort((a, b) => a.round_index - b.round_index)
-          .map(enrichRound);
+          .map((r) => enrichRound(store, r));
       }
       case "get_round_detail":
         return buildRoundDetail(store, String(args?.roundId));
@@ -402,7 +418,7 @@ export const webStore = {
         );
         if (next) next.unlock_state = "unlocked";
         save(store);
-        return enrichRound(round);
+        return enrichRound(store, round);
       }
       case "set_round_unlock": {
         const roundId = String(args?.roundId);
@@ -411,7 +427,7 @@ export const webStore = {
         if (!round) throw new Error("Round not found");
         round.unlock_state = unlockState as Round["unlock_state"];
         save(store);
-        return enrichRound(round);
+        return enrichRound(store, round);
       }
       case "load_race":
         return {

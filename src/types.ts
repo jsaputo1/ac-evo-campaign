@@ -43,6 +43,9 @@ export interface Round {
   track_layout?: string;
   car_name?: string;
   car_class?: string;
+  race_position?: number | null;
+  qualifying_position?: number | null;
+  practice_best_ms?: number | null;
 }
 
 export interface SessionResult {
