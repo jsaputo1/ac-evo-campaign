@@ -7,6 +7,7 @@ import type {
   RaceLap,
   Round,
   RoundDetail,
+  SessionEntry,
   SessionResult,
 } from "./types";
 import carsJson from "../catalog/cars.json";
@@ -19,15 +20,25 @@ type Store = {
   campaigns: Campaign[];
   rounds: Round[];
   results: SessionResult[];
+  entries: SessionEntry[];
   laps: RaceLap[];
 };
 
-const KEY = "ace-campaign-web-store-v2";
+const KEY = "ace-campaign-web-store-v3";
 
 function load(): Store {
   const raw = localStorage.getItem(KEY);
-  if (!raw) return { campaigns: [], rounds: [], results: [], laps: [] };
-  return JSON.parse(raw) as Store;
+  if (!raw) {
+    return { campaigns: [], rounds: [], results: [], entries: [], laps: [] };
+  }
+  const parsed = JSON.parse(raw) as Partial<Store>;
+  return {
+    campaigns: parsed.campaigns ?? [],
+    rounds: parsed.rounds ?? [],
+    results: parsed.results ?? [],
+    entries: parsed.entries ?? [],
+    laps: parsed.laps ?? [],
+  };
 }
 
 function save(store: Store) {
@@ -64,7 +75,10 @@ function buildRoundDetail(store: Store, roundId: string): RoundDetail {
         .filter((l) => l.result_id === race.id)
         .sort((a, b) => a.lap_number - b.lap_number)
     : [];
-  return { round: enrichRound(round), results, race_laps };
+  const entries = results.flatMap((r) =>
+    store.entries.filter((e) => e.result_id === r.id),
+  );
+  return { round: enrichRound(round), results, entries, race_laps };
 }
 
 export const webStore = {
@@ -124,7 +138,7 @@ export const webStore = {
             round_index: index + 1,
             track_id: seed.track_id,
             car_id: seed.car_id,
-            unlock_state: index === 0 ? "unlocked" : "locked",
+            unlock_state: "unlocked",
           });
         });
         save(store);
@@ -138,6 +152,9 @@ export const webStore = {
         store.campaigns = store.campaigns.filter((c) => c.id !== id);
         store.rounds = store.rounds.filter((r) => r.campaign_id !== id);
         store.results = store.results.filter((r) => !roundIds.includes(r.round_id));
+        store.entries = store.entries.filter((e) =>
+          store.results.some((r) => r.id === e.result_id),
+        );
         store.laps = store.laps.filter((l) =>
           store.results.some((r) => r.id === l.result_id),
         );
@@ -169,6 +186,9 @@ export const webStore = {
         const round = store.rounds.find((r) => r.id === input.round_id);
         if (!round) throw new Error("Round not found");
         store.results = store.results.filter((r) => r.round_id !== input.round_id);
+        store.entries = store.entries.filter((e) =>
+          store.results.some((r) => r.id === e.result_id),
+        );
         store.laps = store.laps.filter((l) =>
           store.results.some((r) => r.id === l.result_id),
         );
@@ -177,25 +197,39 @@ export const webStore = {
           session_type: SessionResult["session_type"],
           best: number | null,
           position: number | null,
+          total: number | null,
+          lapCount: number | null,
         ): SessionResult => ({
           id: uid(),
           round_id: input.round_id,
           session_type,
           best_time_ms: best,
+          total_time_ms: total,
+          lap_count: lapCount,
           position,
           notes: null,
           raw_json: null,
           created_at: ts,
         });
-        store.results.push(mk("practice", input.practice_best_ms, null));
-        store.results.push(mk("qualifying", input.qualifying_best_ms, null));
-        const race = mk(
-          "race",
+        store.results.push(
+          mk("practice", input.practice_best_ms, null, null, null),
+        );
+        store.results.push(
+          mk("qualifying", input.qualifying_best_ms, null, null, null),
+        );
+        const raceBest =
           input.race_laps
             .filter((l) => l.valid)
             .map((l) => l.time_ms)
-            .sort((a, b) => a - b)[0] ?? null,
+            .sort((a, b) => a - b)[0] ?? null;
+        const race = mk(
+          "race",
+          raceBest,
           input.race_position,
+          input.race_laps.length
+            ? input.race_laps.reduce((s, l) => s + l.time_ms, 0)
+            : null,
+          input.race_laps.length || null,
         );
         store.results.push(race);
         input.race_laps.forEach((lap) => {
@@ -207,17 +241,7 @@ export const webStore = {
             valid: lap.valid,
           });
         });
-        const completed = input.race_position <= 3 || input.force_unlock_next;
-        round.unlock_state = completed ? "completed" : "unlocked";
-        if (completed) {
-          const next = store.rounds.find(
-            (r) =>
-              r.campaign_id === round.campaign_id &&
-              r.round_index === round.round_index + 1 &&
-              r.unlock_state === "locked",
-          );
-          if (next) next.unlock_state = "unlocked";
-        }
+        round.unlock_state = "completed";
         const campaign = store.campaigns.find((c) => c.id === round.campaign_id);
         if (campaign) campaign.updated_at = ts;
         save(store);

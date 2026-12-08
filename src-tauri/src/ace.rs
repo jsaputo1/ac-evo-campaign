@@ -1,6 +1,8 @@
 use crate::db;
 use crate::gamemode;
-use crate::models::{Campaign, ImportResultSummary, LoadRaceResult, Round};
+use crate::models::{
+    Campaign, ImportResultSummary, ImportedSessionInput, LoadRaceResult, Round, SessionEntryInput,
+};
 use rusqlite::Connection;
 use serde_json::{json, Value};
 use std::fs;
@@ -158,13 +160,6 @@ pub fn load_race(conn: &Connection, round_id: &str) -> Result<LoadRaceResult, St
     #[cfg(windows)]
     {
         let round = db::get_round(conn, round_id)?;
-        if round.unlock_state == "locked" {
-            return Ok(LoadRaceResult {
-                ok: false,
-                message: "This round is locked. Finish top 3 or use manual unlock.".into(),
-                session_path: None,
-            });
-        }
         let campaign = db::get_campaign(conn, &round.campaign_id)?;
         match write_race_weekend_session(&campaign, &round) {
             Ok((session_path, write_msg, car_model)) => {
@@ -388,29 +383,37 @@ pub fn import_latest_results(
         .get("car_name")
         .and_then(|v| v.as_str())
         .unwrap_or("");
-    let practice_best = related_session_best(
+
+    let race_session = parse_imported_session("race", &race_json, Some(race_text), &player);
+    let practice_session = related_imported_session(
         &results_dir,
         &race_path,
         "Practice",
+        "practice",
         track_name,
         race_car,
         &player,
     );
-    let quali_best = related_session_best(
+    let quali_session = related_imported_session(
         &results_dir,
         &race_path,
         "Qualifying",
+        "qualifying",
         track_name,
         race_car,
         &player,
-    );    db::save_imported_race_result(
-        conn,
-        round_id,
-        race_position,
-        practice_best,
-        quali_best,
-        Some(race_text),
-    )?;
+    );
+
+    let mut sessions = Vec::new();
+    if let Some(s) = practice_session {
+        sessions.push(s);
+    }
+    if let Some(s) = quali_session {
+        sessions.push(s);
+    }
+    sessions.push(race_session);
+
+    db::save_imported_sessions(conn, round_id, &sessions)?;
 
     let track = race_json
         .get("track")
@@ -428,11 +431,7 @@ pub fn import_latest_results(
     Ok(ImportResultSummary {
         imported: true,
         message: format!(
-            "Imported P{race_position} at {track} ({layout}) in {car} from {}",
-            race_path
-                .file_name()
-                .and_then(|n| n.to_str())
-                .unwrap_or("result")
+            "Imported P{race_position} at {track} ({layout}) in {car} — practice, qualifying, and race standings (ACE files include best/total time, not each race lap).",
         ),
         race_position: Some(race_position),
     })
@@ -526,16 +525,15 @@ fn newest_session_file(dir: &Path, session: &str) -> Option<PathBuf> {
     best.map(|(_, p)| p)
 }
 
-/// Finds Practice/Qualifying for the same weekend: same track + car, modified
-/// at or before the race file, with a usable player best lap.
-fn related_session_best(
+fn related_imported_session(
     results_dir: &Path,
     race_path: &Path,
     session: &str,
+    session_type: &str,
     track_name: &str,
     race_car: &str,
     player: &Option<(String, String)>,
-) -> Option<i64> {
+) -> Option<ImportedSessionInput> {
     let race_modified = race_path.metadata().ok()?.modified().ok()?;
     let needle = session.to_ascii_lowercase();
     let mut candidates: Vec<(SystemTime, PathBuf)> = Vec::new();
@@ -572,11 +570,138 @@ fn related_session_best(
                 continue;
             }
         }
-        if let Some(ms) = player_best_lap_ms(driver) {
-            return Some(ms);
-        }
+        return Some(parse_imported_session(session_type, &json, Some(text), player));
     }
     None
+}
+
+fn parse_imported_session(
+    session_type: &str,
+    json: &Value,
+    raw: Option<String>,
+    player: &Option<(String, String)>,
+) -> ImportedSessionInput {
+    let player_row = find_player_driver(json, player);
+    let entries = parse_session_entries(json, player);
+    let player_entry = entries.iter().find(|e| e.is_player);
+    ImportedSessionInput {
+        session_type: session_type.to_string(),
+        best_time_ms: player_entry
+            .and_then(|e| e.best_time_ms)
+            .or_else(|| player_row.and_then(player_best_lap_ms)),
+        total_time_ms: player_entry.and_then(|e| e.total_time_ms),
+        lap_count: player_entry.and_then(|e| e.lap_count),
+        position: player_entry.map(|e| e.position).or_else(|| {
+            player_row
+                .and_then(|d| d.get("position"))
+                .and_then(|v| v.as_i64())
+                .map(|p| p + 1)
+        }),
+        raw_json: raw,
+        entries,
+    }
+}
+
+fn parse_session_entries(json: &Value, player: &Option<(String, String)>) -> Vec<SessionEntryInput> {
+    let Some(drivers) = json.get("drivers").and_then(|v| v.as_array()) else {
+        return Vec::new();
+    };
+    let player_id = player_row_index(drivers, player);
+    drivers
+        .iter()
+        .enumerate()
+        .map(|(i, d)| {
+            let name = d
+                .get("driver_name")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .trim_start_matches('•')
+                .to_string();
+            SessionEntryInput {
+                position: d
+                    .get("position")
+                    .and_then(|v| v.as_i64())
+                    .map(|p| p + 1)
+                    .unwrap_or((i as i64) + 1),
+                driver_name: name,
+                driver_surname: d
+                    .get("driver_surname")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("")
+                    .to_string(),
+                car_name: d
+                    .get("car_name")
+                    .and_then(|v| v.as_str())
+                    .map(|s| s.to_string()),
+                is_player: Some(i) == player_id,
+                best_time_ms: d
+                    .get("best_lap")
+                    .and_then(|v| v.as_str())
+                    .and_then(parse_ace_time_ms),
+                total_time_ms: d
+                    .get("total_time")
+                    .and_then(|v| v.as_str())
+                    .and_then(parse_ace_time_ms),
+                lap_count: d.get("laps").and_then(|v| v.as_i64()),
+                diff_first_ms: d
+                    .get("diff_first")
+                    .and_then(|v| v.as_str())
+                    .and_then(parse_ace_time_ms),
+            }
+        })
+        .collect()
+}
+
+fn player_row_index(drivers: &[Value], player: &Option<(String, String)>) -> Option<usize> {
+    if let Some((first, last)) = player {
+        let first_l = first.to_ascii_lowercase();
+        let last_l = last.to_ascii_lowercase();
+        if let Some(i) = drivers.iter().position(|d| {
+            let name = d
+                .get("driver_name")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .trim_start_matches('•')
+                .to_ascii_lowercase();
+            let surname = d
+                .get("driver_surname")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_ascii_lowercase();
+            name == first_l && surname == last_l
+        }) {
+            return Some(i);
+        }
+    }
+    let humans: Vec<usize> = drivers
+        .iter()
+        .enumerate()
+        .filter(|(_, d)| {
+            d.get("driver_name")
+                .and_then(|v| v.as_str())
+                .map(|n| !n.starts_with('•'))
+                .unwrap_or(false)
+        })
+        .map(|(i, _)| i)
+        .collect();
+    if humans.len() == 1 {
+        return Some(humans[0]);
+    }
+    let flagged: Vec<usize> = drivers
+        .iter()
+        .enumerate()
+        .filter(|(_, d)| {
+            d.get("is_current_driver")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false)
+        })
+        .map(|(i, _)| i)
+        .collect();
+    if flagged.len() == 1 {
+        Some(flagged[0])
+    } else {
+        None
+    }
 }
 
 fn find_player_driver<'a>(

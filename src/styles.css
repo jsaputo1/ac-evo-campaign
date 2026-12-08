@@ -351,6 +351,11 @@ button {
   font-size: 0.92rem;
 }
 
+.laps-table tr.row-player td {
+  background: rgba(31, 122, 76, 0.1);
+  font-weight: 600;
+}
+
 .row-actions {
   display: flex;
   gap: 0.45rem;

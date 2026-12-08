@@ -48,7 +48,7 @@ Artifacts: `src-tauri/target/release/bundle/` (MSI + NSIS).
 
 1. App shell
 2. Campaign / round persistence
-3. Unlocks, randomizer, manual stats
+3. All rounds open from the start; randomizer; recorded stats
 4. Load Race
 5. ACE result import + Windows packaging (current)
 
@@ -61,4 +61,4 @@ Seed catalogs: `catalog/cars.json`, `catalog/tracks.json` (also embedded in Rust
 ## Load Race / import
 
 - **Load Race** writes ACE’s native Race Weekend save (errors on invalid track/car). **Launch Game** starts ACE with `-startup_gamemode` / `-load_single_car` — see [docs/load-race.md](docs/load-race.md)
-- Import reads `Saved Games\ACE\Results\*.sessionresults.json`, applies unlock rules, and keeps manual override
+- Import reads `Saved Games\ACE\Results\*.sessionresults.json` (practice, qualifying, and race standings including opponents). ACE files include best lap, total time, and lap count — not each individual race lap. Manual entry can still log per-lap times.

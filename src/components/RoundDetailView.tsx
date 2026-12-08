@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
 import {
+  driverLabel,
   formatMs,
   parseLapTime,
   unlockBadgeClass,
   unlockLabel,
 } from "../lib/format";
-import type { Campaign, RoundDetail } from "../types";
+import type { Campaign, RoundDetail, SessionEntry, SessionType } from "../types";
 
 export function RoundDetailView({
   campaign,
@@ -25,8 +26,7 @@ export function RoundDetailView({
   const [practice, setPractice] = useState("");
   const [quali, setQuali] = useState("");
   const [position, setPosition] = useState(3);
-  const [lapTimes, setLapTimes] = useState("1:32.100\n1:31.850\n1:32.400");
-  const [forceUnlock, setForceUnlock] = useState(false);
+  const [lapTimes, setLapTimes] = useState("");
   const [busy, setBusy] = useState(false);
 
   async function refresh() {
@@ -74,28 +74,9 @@ export function RoundDetailView({
         qualifying_best_ms: parseLapTime(quali),
         race_position: position,
         race_laps: laps,
-        force_unlock_next: forceUnlock,
+        force_unlock_next: false,
       });
-      setMessage(
-        position <= 3 || forceUnlock
-          ? "Result saved. Next round unlocked."
-          : "Result saved. Finish top 3 (or force unlock) to progress.",
-      );
-      await refresh();
-      onChanged();
-    } catch (e) {
-      setError(String(e));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function unlock() {
-    setBusy(true);
-    setError(null);
-    try {
-      await api.forceUnlockRound(roundId);
-      setMessage("Round unlocked (manual override).");
+      setMessage("Result saved.");
       await refresh();
       onChanged();
     } catch (e) {
@@ -168,7 +149,9 @@ export function RoundDetailView({
     );
   }
 
-  const { round, results, race_laps } = detail;
+  const { round, results, race_laps, entries } = detail;
+  const practiceResult = results.find((r) => r.session_type === "practice");
+  const qualiResult = results.find((r) => r.session_type === "qualifying");
   const race = [...results].reverse().find((r) => r.session_type === "race");
 
   return (
@@ -200,7 +183,7 @@ export function RoundDetailView({
           <button
             className="btn btn-primary"
             type="button"
-            disabled={busy || round.unlock_state === "locked"}
+            disabled={busy}
             onClick={loadRace}
           >
             Load Race
@@ -221,48 +204,65 @@ export function RoundDetailView({
           >
             Import ACE results
           </button>
-          <button
-            className="btn btn-secondary"
-            type="button"
-            disabled={busy || round.unlock_state !== "locked"}
-            onClick={unlock}
-          >
-            Manual unlock
-          </button>
         </div>
       </section>
 
       <section className="panel">
-        <h3 className="panel-title">Recorded stats</h3>
+        <h3 className="panel-title">Your result</h3>
         <div className="stats-grid" style={{ marginTop: "0.8rem" }}>
           <div className="stat-card">
             <span>Practice best</span>
+            <strong>{formatMs(practiceResult?.best_time_ms)}</strong>
+          </div>
+          <div className="stat-card">
+            <span>Qualifying</span>
             <strong>
-              {formatMs(
-                results.find((r) => r.session_type === "practice")?.best_time_ms,
-              )}
+              {qualiResult?.position != null ? `P${qualiResult.position}` : "—"}
             </strong>
+            <span className="muted">{formatMs(qualiResult?.best_time_ms)}</span>
           </div>
           <div className="stat-card">
-            <span>Qualifying best</span>
-            <strong>
-              {formatMs(
-                results.find((r) => r.session_type === "qualifying")
-                  ?.best_time_ms,
-              )}
-            </strong>
+            <span>Race finish</span>
+            <strong>{race?.position != null ? `P${race.position}` : "—"}</strong>
+            <span className="muted">{formatMs(race?.total_time_ms)}</span>
           </div>
           <div className="stat-card">
-            <span>Race position</span>
-            <strong>{race?.position ?? "—"}</strong>
-          </div>
-          <div className="stat-card">
-            <span>Race laps logged</span>
-            <strong>{race_laps.length || "—"}</strong>
+            <span>Race best / laps</span>
+            <strong>{formatMs(race?.best_time_ms)}</strong>
+            <span className="muted">
+              {race?.lap_count != null ? `${race.lap_count} laps` : "—"}
+            </span>
           </div>
         </div>
+        <p className="muted" style={{ marginTop: "0.75rem" }}>
+          ACE result files include best lap, total time, and lap count — not each
+          individual race lap. Import after the weekend to capture the full field.
+        </p>
+      </section>
 
-        {race_laps.length > 0 && (
+      <StandingsTable
+        title="Practice"
+        sessionType="practice"
+        results={results}
+        entries={entries}
+      />
+      <StandingsTable
+        title="Qualifying"
+        sessionType="qualifying"
+        results={results}
+        entries={entries}
+        showTotal={false}
+      />
+      <StandingsTable
+        title="Race"
+        sessionType="race"
+        results={results}
+        entries={entries}
+      />
+
+      {race_laps.length > 0 && (
+        <section className="panel">
+          <h3 className="panel-title">Race laps (manual)</h3>
           <table className="laps-table" style={{ marginTop: "1rem" }}>
             <thead>
               <tr>
@@ -281,14 +281,14 @@ export function RoundDetailView({
               ))}
             </tbody>
           </table>
-        )}
-      </section>
+        </section>
+      )}
 
       <section className="panel">
         <h3 className="panel-title">Manual result entry</h3>
         <p className="panel-copy">
-          Top 3 unlocks the next round. Use force unlock to skip the podium
-          rule.
+          Optional fallback if ACE files are missing. Import is preferred for the
+          full field.
         </p>
         <div className="inline-form">
           <div className="grid-3">
@@ -322,7 +322,7 @@ export function RoundDetailView({
             </div>
           </div>
           <div className="field">
-            <label htmlFor="laps">Race lap times (one per line)</label>
+            <label htmlFor="laps">Race lap times (one per line, optional)</label>
             <textarea
               id="laps"
               rows={5}
@@ -330,14 +330,6 @@ export function RoundDetailView({
               onChange={(e) => setLapTimes(e.target.value)}
             />
           </div>
-          <label className="muted" style={{ display: "flex", gap: "0.5rem" }}>
-            <input
-              type="checkbox"
-              checked={forceUnlock}
-              onChange={(e) => setForceUnlock(e.target.checked)}
-            />
-            Force unlock next round (manual skip)
-          </label>
           <div>
             <button
               className="btn btn-primary"
@@ -351,5 +343,66 @@ export function RoundDetailView({
         </div>
       </section>
     </div>
+  );
+}
+
+function StandingsTable({
+  title,
+  sessionType,
+  results,
+  entries,
+  showTotal = true,
+}: {
+  title: string;
+  sessionType: SessionType;
+  results: RoundDetail["results"];
+  entries: SessionEntry[];
+  showTotal?: boolean;
+}) {
+  const result = [...results]
+    .reverse()
+    .find((r) => r.session_type === sessionType);
+  const rows = result
+    ? entries
+        .filter((e) => e.result_id === result.id)
+        .sort((a, b) => a.position - b.position)
+    : [];
+  if (!rows.length) return null;
+
+  return (
+    <section className="panel">
+      <h3 className="panel-title">{title} standings</h3>
+      <table className="laps-table" style={{ marginTop: "1rem" }}>
+        <thead>
+          <tr>
+            <th>P</th>
+            <th>Driver</th>
+            <th>Car</th>
+            <th>Best</th>
+            {showTotal && <th>Total</th>}
+            <th>Laps</th>
+            <th>Gap</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={row.id} className={row.is_player ? "row-player" : undefined}>
+              <td>{row.position}</td>
+              <td>
+                {driverLabel(row.driver_name, row.driver_surname)}
+                {row.is_player ? " (you)" : ""}
+              </td>
+              <td>{row.car_name ?? "—"}</td>
+              <td>{formatMs(row.best_time_ms)}</td>
+              {showTotal && <td>{formatMs(row.total_time_ms)}</td>}
+              <td>{row.lap_count ?? "—"}</td>
+              <td>
+                {row.position === 1 ? "—" : formatMs(row.diff_first_ms)}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
   );
 }

@@ -25,9 +25,13 @@ export function parseLapTime(input: string): number | null {
 }
 
 export function unlockLabel(state: string): string {
-  if (state === "completed") return "Completed";
+  if (state === "completed") return "Recorded";
   if (state === "unlocked") return "Open";
   return "Locked";
+}
+
+export function driverLabel(name: string, surname: string): string {
+  return `${name} ${surname}`.trim() || "—";
 }
 
 export function unlockBadgeClass(state: string): string {

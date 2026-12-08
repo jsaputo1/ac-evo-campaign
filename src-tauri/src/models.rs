@@ -71,10 +71,28 @@ pub struct SessionResult {
     pub round_id: String,
     pub session_type: String,
     pub best_time_ms: Option<i64>,
+    pub total_time_ms: Option<i64>,
+    pub lap_count: Option<i64>,
     pub position: Option<i64>,
     pub notes: Option<String>,
     pub raw_json: Option<String>,
     pub created_at: String,
+}
+
+/// One driver row from an ACE Practice / Qualifying / Race result file.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SessionEntry {
+    pub id: String,
+    pub result_id: String,
+    pub position: i64,
+    pub driver_name: String,
+    pub driver_surname: String,
+    pub car_name: Option<String>,
+    pub is_player: bool,
+    pub best_time_ms: Option<i64>,
+    pub total_time_ms: Option<i64>,
+    pub lap_count: Option<i64>,
+    pub diff_first_ms: Option<i64>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -90,6 +108,7 @@ pub struct RaceLap {
 pub struct RoundDetail {
     pub round: Round,
     pub results: Vec<SessionResult>,
+    pub entries: Vec<SessionEntry>,
     pub race_laps: Vec<RaceLap>,
 }
 
@@ -107,7 +126,32 @@ pub struct ManualResultInput {
     pub qualifying_best_ms: Option<i64>,
     pub race_position: i64,
     pub race_laps: Vec<ManualLapInput>,
+    /// Kept for API compatibility; unlock progression is no longer gated.
     pub force_unlock_next: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SessionEntryInput {
+    pub position: i64,
+    pub driver_name: String,
+    pub driver_surname: String,
+    pub car_name: Option<String>,
+    pub is_player: bool,
+    pub best_time_ms: Option<i64>,
+    pub total_time_ms: Option<i64>,
+    pub lap_count: Option<i64>,
+    pub diff_first_ms: Option<i64>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ImportedSessionInput {
+    pub session_type: String,
+    pub best_time_ms: Option<i64>,
+    pub total_time_ms: Option<i64>,
+    pub lap_count: Option<i64>,
+    pub position: Option<i64>,
+    pub raw_json: Option<String>,
+    pub entries: Vec<SessionEntryInput>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

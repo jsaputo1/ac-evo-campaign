@@ -75,8 +75,63 @@ pub fn open_db() -> Result<Connection, String> {
     )
     .map_err(|e| e.to_string())?;
     migrate_campaign_skill_columns(&conn)?;
+    migrate_result_schema(&conn)?;
     seed_catalogs(&conn)?;
     Ok(conn)
+}
+
+fn table_columns(conn: &Connection, table: &str) -> Result<Vec<String>, String> {
+    let mut stmt = conn
+        .prepare(&format!("PRAGMA table_info({table})"))
+        .map_err(|e| e.to_string())?;
+    let rows = stmt
+        .query_map([], |r| r.get::<_, String>(1))
+        .map_err(|e| e.to_string())?;
+    rows.collect::<Result<Vec<_>, _>>()
+        .map_err(|e| e.to_string())
+}
+
+fn add_column_if_missing(
+    conn: &Connection,
+    table: &str,
+    column: &str,
+    decl: &str,
+) -> Result<(), String> {
+    let cols = table_columns(conn, table)?;
+    if cols.iter().any(|c| c == column) {
+        return Ok(());
+    }
+    conn.execute(
+        &format!("ALTER TABLE {table} ADD COLUMN {column} {decl}"),
+        [],
+    )
+    .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+fn migrate_result_schema(conn: &Connection) -> Result<(), String> {
+    add_column_if_missing(conn, "session_results", "total_time_ms", "INTEGER")?;
+    add_column_if_missing(conn, "session_results", "lap_count", "INTEGER")?;
+    conn.execute_batch(
+        "
+        CREATE TABLE IF NOT EXISTS session_entries (
+            id TEXT PRIMARY KEY,
+            result_id TEXT NOT NULL REFERENCES session_results(id) ON DELETE CASCADE,
+            position INTEGER NOT NULL,
+            driver_name TEXT NOT NULL,
+            driver_surname TEXT NOT NULL,
+            car_name TEXT,
+            is_player INTEGER NOT NULL,
+            best_time_ms INTEGER,
+            total_time_ms INTEGER,
+            lap_count INTEGER,
+            diff_first_ms INTEGER
+        );
+        UPDATE rounds SET unlock_state = 'unlocked' WHERE unlock_state = 'locked';
+        ",
+    )
+    .map_err(|e| e.to_string())?;
+    Ok(())
 }
 
 fn migrate_campaign_skill_columns(conn: &Connection) -> Result<(), String> {
@@ -311,7 +366,6 @@ pub fn create_campaign(conn: &Connection, input: CreateCampaignInput) -> Result<
     .map_err(|e| e.to_string())?;
 
     for (index, seed) in input.rounds.iter().enumerate() {
-        let unlock = if index == 0 { "unlocked" } else { "locked" };
         tx.execute(
             "INSERT INTO rounds (id, campaign_id, round_index, track_id, car_id, unlock_state)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
@@ -321,7 +375,7 @@ pub fn create_campaign(conn: &Connection, input: CreateCampaignInput) -> Result<
                 index as i64 + 1,
                 seed.track_id,
                 seed.car_id,
-                unlock
+                "unlocked"
             ],
         )
         .map_err(|e| e.to_string())?;
@@ -400,7 +454,8 @@ pub fn get_round_detail(conn: &Connection, round_id: &str) -> Result<RoundDetail
     let round = get_round(conn, round_id)?;
     let mut stmt = conn
         .prepare(
-            "SELECT id, round_id, session_type, best_time_ms, position, notes, raw_json, created_at
+            "SELECT id, round_id, session_type, best_time_ms, position, notes, raw_json, created_at,
+                    total_time_ms, lap_count
              FROM session_results WHERE round_id = ?1 ORDER BY created_at ASC",
         )
         .map_err(|e| e.to_string())?;
@@ -415,6 +470,8 @@ pub fn get_round_detail(conn: &Connection, round_id: &str) -> Result<RoundDetail
                 notes: r.get(5)?,
                 raw_json: r.get(6)?,
                 created_at: r.get(7)?,
+                total_time_ms: r.get(8).ok(),
+                lap_count: r.get(9).ok(),
             })
         })
         .map_err(|e| e.to_string())?
@@ -450,9 +507,46 @@ pub fn get_round_detail(conn: &Connection, round_id: &str) -> Result<RoundDetail
             .map_err(|e| e.to_string())?;
     }
 
+    let mut entries = Vec::new();
+    if !results.is_empty() {
+        let ids = results
+            .iter()
+            .map(|r| format!("'{}'", r.id.replace('\'', "''")))
+            .collect::<Vec<_>>()
+            .join(",");
+        let sql = format!(
+            "SELECT id, result_id, position, driver_name, driver_surname, car_name, is_player,
+                    best_time_ms, total_time_ms, lap_count, diff_first_ms
+             FROM session_entries
+             WHERE result_id IN ({ids})
+             ORDER BY result_id, position ASC"
+        );
+        let mut entry_stmt = conn.prepare(&sql).map_err(|e| e.to_string())?;
+        entries = entry_stmt
+            .query_map([], |r| {
+                Ok(SessionEntry {
+                    id: r.get(0)?,
+                    result_id: r.get(1)?,
+                    position: r.get(2)?,
+                    driver_name: r.get(3)?,
+                    driver_surname: r.get(4)?,
+                    car_name: r.get(5)?,
+                    is_player: r.get::<_, i64>(6)? != 0,
+                    best_time_ms: r.get(7)?,
+                    total_time_ms: r.get(8)?,
+                    lap_count: r.get(9)?,
+                    diff_first_ms: r.get(10)?,
+                })
+            })
+            .map_err(|e| e.to_string())?
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|e| e.to_string())?;
+    }
+
     Ok(RoundDetail {
         round,
         results,
+        entries,
         race_laps,
     })
 }
@@ -523,13 +617,15 @@ pub fn save_manual_result(
     }
 
     let round = get_round(conn, &input.round_id)?;
-    if round.unlock_state == "locked" && !input.force_unlock_next {
-        return Err("Round is locked".into());
-    }
-
     let now = Utc::now().to_rfc3339();
     let tx = conn.unchecked_transaction().map_err(|e| e.to_string())?;
 
+    tx.execute(
+        "DELETE FROM session_entries WHERE result_id IN
+         (SELECT id FROM session_results WHERE round_id = ?1)",
+        params![input.round_id],
+    )
+    .map_err(|e| e.to_string())?;
     tx.execute(
         "DELETE FROM race_laps WHERE result_id IN
          (SELECT id FROM session_results WHERE round_id = ?1)",
@@ -542,11 +638,31 @@ pub fn save_manual_result(
     )
     .map_err(|e| e.to_string())?;
 
+    let race_best = input
+        .race_laps
+        .iter()
+        .filter(|l| l.valid)
+        .map(|l| l.time_ms)
+        .min();
+    let race_total: Option<i64> = if input.race_laps.is_empty() {
+        None
+    } else {
+        Some(input.race_laps.iter().map(|l| l.time_ms).sum())
+    };
+    let race_lap_count = if input.race_laps.is_empty() {
+        None
+    } else {
+        Some(input.race_laps.len() as i64)
+    };
+
     insert_session(
         &tx,
         &input.round_id,
         "practice",
         input.practice_best_ms,
+        None,
+        None,
+        None,
         None,
         &now,
     )?;
@@ -556,19 +672,20 @@ pub fn save_manual_result(
         "qualifying",
         input.qualifying_best_ms,
         None,
+        None,
+        None,
+        None,
         &now,
     )?;
     let race_id = insert_session(
         &tx,
         &input.round_id,
         "race",
-        input
-            .race_laps
-            .iter()
-            .filter(|l| l.valid)
-            .map(|l| l.time_ms)
-            .min(),
+        race_best,
+        race_total,
+        race_lap_count,
         Some(input.race_position),
+        None,
         &now,
     )?;
 
@@ -587,22 +704,11 @@ pub fn save_manual_result(
         .map_err(|e| e.to_string())?;
     }
 
-    let completed = input.race_position <= 3 || input.force_unlock_next;
-    let state = if completed { "completed" } else { "unlocked" };
     tx.execute(
-        "UPDATE rounds SET unlock_state = ?1 WHERE id = ?2",
-        params![state, input.round_id],
+        "UPDATE rounds SET unlock_state = 'completed' WHERE id = ?1",
+        params![input.round_id],
     )
     .map_err(|e| e.to_string())?;
-
-    if completed {
-        tx.execute(
-            "UPDATE rounds SET unlock_state = 'unlocked'
-             WHERE campaign_id = ?1 AND round_index = ?2 AND unlock_state = 'locked'",
-            params![round.campaign_id, round.round_index + 1],
-        )
-        .map_err(|e| e.to_string())?;
-    }
 
     tx.execute(
         "UPDATE campaigns SET updated_at = ?1 WHERE id = ?2",
@@ -619,52 +725,115 @@ fn insert_session(
     round_id: &str,
     session_type: &str,
     best_time_ms: Option<i64>,
+    total_time_ms: Option<i64>,
+    lap_count: Option<i64>,
     position: Option<i64>,
+    raw_json: Option<&str>,
     now: &str,
 ) -> Result<String, String> {
     let id = Uuid::new_v4().to_string();
     tx.execute(
         "INSERT INTO session_results
-         (id, round_id, session_type, best_time_ms, position, notes, raw_json, created_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, NULL, NULL, ?6)",
-        params![id, round_id, session_type, best_time_ms, position, now],
+         (id, round_id, session_type, best_time_ms, total_time_ms, lap_count, position, notes, raw_json, created_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, NULL, ?8, ?9)",
+        params![
+            id,
+            round_id,
+            session_type,
+            best_time_ms,
+            total_time_ms,
+            lap_count,
+            position,
+            raw_json,
+            now
+        ],
     )
     .map_err(|e| e.to_string())?;
     Ok(id)
 }
 
-pub fn save_imported_race_result(
-    conn: &Connection,
-    round_id: &str,
-    race_position: i64,
-    practice_best_ms: Option<i64>,
-    qualifying_best_ms: Option<i64>,
-    raw_json: Option<String>,
-) -> Result<RoundDetail, String> {
-    save_manual_result(
-        conn,
-        ManualResultInput {
-            round_id: round_id.to_string(),
-            practice_best_ms,
-            qualifying_best_ms,
-            race_position,
-            race_laps: vec![],
-            force_unlock_next: false,
-        },
-    )?;
-
-    if let Some(raw) = raw_json {
-        conn.execute(
-            "UPDATE session_results SET raw_json = ?1
-             WHERE id = (
-               SELECT id FROM session_results
-               WHERE round_id = ?2 AND session_type = 'race'
-               ORDER BY created_at DESC LIMIT 1
-             )",
-            params![raw, round_id],
+fn insert_entries(
+    tx: &rusqlite::Transaction<'_>,
+    result_id: &str,
+    entries: &[SessionEntryInput],
+) -> Result<(), String> {
+    for entry in entries {
+        tx.execute(
+            "INSERT INTO session_entries
+             (id, result_id, position, driver_name, driver_surname, car_name, is_player,
+              best_time_ms, total_time_ms, lap_count, diff_first_ms)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
+            params![
+                Uuid::new_v4().to_string(),
+                result_id,
+                entry.position,
+                entry.driver_name,
+                entry.driver_surname,
+                entry.car_name,
+                if entry.is_player { 1 } else { 0 },
+                entry.best_time_ms,
+                entry.total_time_ms,
+                entry.lap_count,
+                entry.diff_first_ms
+            ],
         )
         .map_err(|e| e.to_string())?;
     }
+    Ok(())
+}
 
+pub fn save_imported_sessions(
+    conn: &Connection,
+    round_id: &str,
+    sessions: &[ImportedSessionInput],
+) -> Result<RoundDetail, String> {
+    let round = get_round(conn, round_id)?;
+    let now = Utc::now().to_rfc3339();
+    let tx = conn.unchecked_transaction().map_err(|e| e.to_string())?;
+
+    tx.execute(
+        "DELETE FROM session_entries WHERE result_id IN
+         (SELECT id FROM session_results WHERE round_id = ?1)",
+        params![round_id],
+    )
+    .map_err(|e| e.to_string())?;
+    tx.execute(
+        "DELETE FROM race_laps WHERE result_id IN
+         (SELECT id FROM session_results WHERE round_id = ?1)",
+        params![round_id],
+    )
+    .map_err(|e| e.to_string())?;
+    tx.execute(
+        "DELETE FROM session_results WHERE round_id = ?1",
+        params![round_id],
+    )
+    .map_err(|e| e.to_string())?;
+
+    for session in sessions {
+        let result_id = insert_session(
+            &tx,
+            round_id,
+            &session.session_type,
+            session.best_time_ms,
+            session.total_time_ms,
+            session.lap_count,
+            session.position,
+            session.raw_json.as_deref(),
+            &now,
+        )?;
+        insert_entries(&tx, &result_id, &session.entries)?;
+    }
+
+    tx.execute(
+        "UPDATE rounds SET unlock_state = 'completed' WHERE id = ?1",
+        params![round_id],
+    )
+    .map_err(|e| e.to_string())?;
+    tx.execute(
+        "UPDATE campaigns SET updated_at = ?1 WHERE id = ?2",
+        params![now, round.campaign_id],
+    )
+    .map_err(|e| e.to_string())?;
+    tx.commit().map_err(|e| e.to_string())?;
     get_round_detail(conn, round_id)
 }

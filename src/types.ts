@@ -47,10 +47,26 @@ export interface SessionResult {
   round_id: string;
   session_type: SessionType;
   best_time_ms: number | null;
+  total_time_ms: number | null;
+  lap_count: number | null;
   position: number | null;
   notes: string | null;
   raw_json: string | null;
   created_at: string;
+}
+
+export interface SessionEntry {
+  id: string;
+  result_id: string;
+  position: number;
+  driver_name: string;
+  driver_surname: string;
+  car_name: string | null;
+  is_player: boolean;
+  best_time_ms: number | null;
+  total_time_ms: number | null;
+  lap_count: number | null;
+  diff_first_ms: number | null;
 }
 
 export interface RaceLap {
@@ -64,6 +80,7 @@ export interface RaceLap {
 export interface RoundDetail {
   round: Round;
   results: SessionResult[];
+  entries: SessionEntry[];
   race_laps: RaceLap[];
 }
 
