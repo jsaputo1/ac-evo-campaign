@@ -255,14 +255,39 @@ button {
   color: #fff;
 }
 
-.fav-mark {
-  margin-left: 0.4rem;
-  color: var(--signal);
-  font-size: 0.95rem;
-  vertical-align: 0.05em;
+.btn-heart {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.4rem;
+  height: 2.4rem;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--muted);
 }
 
-.fav-btn.is-fav {
+.btn-heart svg {
+  width: 1.2rem;
+  height: 1.2rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+}
+
+.btn-heart.is-fav {
+  border-color: var(--signal);
+  color: var(--signal);
+  background: rgba(214, 31, 38, 0.08);
+}
+
+.btn-heart.is-fav svg {
+  fill: currentColor;
+  stroke: currentColor;
+}
+
+.btn-heart:hover {
   border-color: var(--signal);
   color: var(--signal);
 }

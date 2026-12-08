@@ -10,10 +10,32 @@ type View =
   | { name: "home" }
   | { name: "create" }
   | { name: "edit"; campaignId: string }
-  | { name: "campaign"; campaignId: string }
-  | { name: "round"; campaignId: string; roundId: string };
+  | { name: "campaign"; campaignId: string; readOnly?: boolean }
+  | { name: "round"; campaignId: string; roundId: string; readOnly?: boolean };
 
 type HomeTab = "in-progress" | "completed" | "favourites";
+
+function HeartButton({
+  on,
+  onClick,
+}: {
+  on: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      className={`btn-heart${on ? " is-fav" : ""}`}
+      type="button"
+      aria-label={on ? "Remove from favourites" : "Add to favourites"}
+      aria-pressed={on}
+      onClick={onClick}
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M12.1 21.35 10.6 20C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54z" />
+      </svg>
+    </button>
+  );
+}
 
 export default function App() {
   const [view, setView] = useState<View>({ name: "home" });
@@ -55,8 +77,8 @@ export default function App() {
     return campaigns.filter((c) => !c.completed);
   }, [campaigns, homeTab]);
 
-  async function removeCampaign(id: string) {
-    if (!confirm("Delete this campaign?")) return;
+  async function removeCampaign(id: string, name: string) {
+    if (!confirm(`Delete "${name}"? This cannot be undone.`)) return;
     await api.deleteCampaign(id);
     await refreshCampaigns();
     setView({ name: "home" });
@@ -112,7 +134,7 @@ export default function App() {
       return "No completed campaigns yet. End a campaign or finish every round to see them here.";
     }
     if (tab === "favourites") {
-      return "No favourite campaigns yet. Star a campaign to keep it here.";
+      return "No favourite campaigns yet. Heart a campaign to keep it here.";
     }
     return "No campaigns in progress. Create one or start a favourite.";
   }
@@ -202,14 +224,7 @@ export default function App() {
                   {visibleCampaigns.map((c) => (
                     <div className="campaign-row" key={c.id}>
                       <div className="campaign-meta">
-                        <strong>
-                          {c.name}
-                          {c.favourite ? (
-                            <span className="fav-mark" aria-hidden>
-                              ★
-                            </span>
-                          ) : null}
-                        </strong>
+                        <strong>{c.name}</strong>
                         <span className="muted">
                           {c.practice_minutes}m / {c.qualifying_minutes}m /{" "}
                           {c.race_laps} laps · AI {c.ai_skill_min}–
@@ -217,22 +232,10 @@ export default function App() {
                         </span>
                       </div>
                       <div className="row-actions">
-                        <button
-                          className={`btn btn-secondary fav-btn${c.favourite ? " is-fav" : ""}`}
-                          type="button"
+                        <HeartButton
+                          on={c.favourite}
                           onClick={() => toggleFavourite(c)}
-                        >
-                          {c.favourite ? "Favourited" : "Favourite"}
-                        </button>
-                        <button
-                          className="btn btn-secondary"
-                          type="button"
-                          onClick={() =>
-                            setView({ name: "edit", campaignId: c.id })
-                          }
-                        >
-                          Edit
-                        </button>
+                        />
                         {homeTab === "favourites" && (
                           <button
                             className="btn btn-primary"
@@ -240,15 +243,6 @@ export default function App() {
                             onClick={() => startCampaign(c.id)}
                           >
                             Start campaign
-                          </button>
-                        )}
-                        {homeTab === "in-progress" && (
-                          <button
-                            className="btn btn-secondary"
-                            type="button"
-                            onClick={() => endCampaign(c.id)}
-                          >
-                            End campaign
                           </button>
                         )}
                         <button
@@ -259,15 +253,28 @@ export default function App() {
                           }
                           type="button"
                           onClick={() =>
-                            setView({ name: "campaign", campaignId: c.id })
+                            setView({
+                              name: "campaign",
+                              campaignId: c.id,
+                              readOnly: homeTab === "completed",
+                            })
                           }
                         >
-                          Open
+                          {homeTab === "completed" ? "View" : "View/Edit"}
                         </button>
+                        {homeTab === "in-progress" && (
+                          <button
+                            className="btn btn-secondary"
+                            type="button"
+                            onClick={() => endCampaign(c.id)}
+                          >
+                            End campaign
+                          </button>
+                        )}
                         <button
                           className="btn btn-secondary"
                           type="button"
-                          onClick={() => removeCampaign(c.id)}
+                          onClick={() => removeCampaign(c.id, c.name)}
                         >
                           Delete
                         </button>
@@ -301,14 +308,7 @@ export default function App() {
           <section className="panel fade-in">
             <div className="section-head">
               <div>
-                <h2 className="panel-title">
-                  {campaign.name}
-                  {campaign.favourite ? (
-                    <span className="fav-mark" aria-hidden>
-                      ★
-                    </span>
-                  ) : null}
-                </h2>
+                <h2 className="panel-title">{campaign.name}</h2>
                 <p className="panel-copy">
                   Shared weekend: {campaign.practice_minutes}m practice,{" "}
                   {campaign.qualifying_minutes}m qualifying, {campaign.race_laps}{" "}
@@ -317,22 +317,21 @@ export default function App() {
                 </p>
               </div>
               <div className="row-actions">
-                <button
-                  className={`btn btn-secondary fav-btn${campaign.favourite ? " is-fav" : ""}`}
-                  type="button"
+                <HeartButton
+                  on={campaign.favourite}
                   onClick={() => toggleFavourite(campaign)}
-                >
-                  {campaign.favourite ? "Favourited" : "Favourite"}
-                </button>
-                <button
-                  className="btn btn-secondary"
-                  type="button"
-                  onClick={() =>
-                    setView({ name: "edit", campaignId: campaign.id })
-                  }
-                >
-                  Edit
-                </button>
+                />
+                {!view.readOnly && (
+                  <button
+                    className="btn btn-secondary"
+                    type="button"
+                    onClick={() =>
+                      setView({ name: "edit", campaignId: campaign.id })
+                    }
+                  >
+                    Edit
+                  </button>
+                )}
                 {!campaign.completed && (
                   <button
                     className="btn btn-secondary"
@@ -345,7 +344,7 @@ export default function App() {
                 <button
                   className="btn btn-secondary"
                   type="button"
-                  onClick={() => removeCampaign(campaign.id)}
+                  onClick={() => removeCampaign(campaign.id, campaign.name)}
                 >
                   Delete
                 </button>
@@ -376,6 +375,7 @@ export default function App() {
                           name: "round",
                           campaignId: campaign.id,
                           roundId: round.id,
+                          readOnly: view.readOnly,
                         })
                       }
                     >
@@ -393,7 +393,11 @@ export default function App() {
             campaign={campaign}
             roundId={view.roundId}
             onBack={() =>
-              setView({ name: "campaign", campaignId: view.campaignId })
+              setView({
+                name: "campaign",
+                campaignId: view.campaignId,
+                readOnly: view.readOnly,
+              })
             }
             onChanged={() => loadCampaign(view.campaignId)}
           />
