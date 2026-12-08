@@ -35,6 +35,8 @@ export const api = {
     call<Campaign>("update_campaign", { input }),
   setCampaignFavourite: (id: string, favourite: boolean) =>
     call<Campaign>("set_campaign_favourite", { id, favourite }),
+  startCampaign: (id: string) => call<Campaign>("start_campaign", { id }),
+  endCampaign: (id: string) => call<Campaign>("end_campaign", { id }),
   deleteCampaign: (id: string) => call<void>("delete_campaign", { id }),
   listRounds: (campaignId: string) =>
     call<Round[]>("list_rounds", { campaignId }),

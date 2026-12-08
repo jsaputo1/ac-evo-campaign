@@ -28,7 +28,9 @@ pub struct Campaign {
     pub opponent_count: i64,
     pub one_make: bool,
     pub favourite: bool,
-    /// True when every round has a recorded result.
+    /// True when the player ended this run (or it is otherwise finished).
+    pub ended: bool,
+    /// True when ended, or every round has a recorded result.
     pub completed: bool,
     pub created_at: String,
     pub updated_at: String,

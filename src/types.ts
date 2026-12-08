@@ -26,6 +26,7 @@ export interface Campaign {
   opponent_count: number;
   one_make: boolean;
   favourite: boolean;
+  ended: boolean;
   completed: boolean;
   created_at: string;
   updated_at: string;

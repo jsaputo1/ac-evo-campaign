@@ -59,9 +59,11 @@ function withFlags(store: Store, campaign: Campaign): Campaign {
   return {
     ...campaign,
     favourite: Boolean(campaign.favourite),
+    ended: Boolean(campaign.ended),
     completed:
-      rounds.length > 0 &&
-      rounds.every((r) => r.unlock_state === "completed"),
+      Boolean(campaign.ended) ||
+      (rounds.length > 0 &&
+        rounds.every((r) => r.unlock_state === "completed")),
   };
 }
 
@@ -140,6 +142,7 @@ export const webStore = {
           opponent_count: input.opponent_count,
           one_make: input.one_make,
           favourite: false,
+          ended: false,
           completed: false,
           created_at: ts,
           updated_at: ts,
@@ -232,6 +235,54 @@ export const webStore = {
         const campaign = store.campaigns.find((c) => c.id === id);
         if (!campaign) throw new Error("Campaign not found");
         campaign.favourite = Boolean(args?.favourite);
+        save(store);
+        return withFlags(store, campaign);
+      }
+      case "end_campaign": {
+        const id = String(args?.id);
+        const campaign = store.campaigns.find((c) => c.id === id);
+        if (!campaign) throw new Error("Campaign not found");
+        campaign.ended = true;
+        campaign.updated_at = now();
+        save(store);
+        return withFlags(store, campaign);
+      }
+      case "start_campaign": {
+        const sourceId = String(args?.id);
+        const source = store.campaigns.find((c) => c.id === sourceId);
+        if (!source) throw new Error("Campaign not found");
+        const flagged = withFlags(store, source);
+        if (!flagged.completed) {
+          return flagged;
+        }
+        const sourceRounds = store.rounds
+          .filter((r) => r.campaign_id === sourceId)
+          .sort((a, b) => a.round_index - b.round_index);
+        if (!sourceRounds.length) {
+          throw new Error("Add at least one round before starting this campaign");
+        }
+        const id = uid();
+        const ts = now();
+        const campaign: Campaign = {
+          ...source,
+          id,
+          favourite: false,
+          ended: false,
+          completed: false,
+          created_at: ts,
+          updated_at: ts,
+        };
+        store.campaigns.push(campaign);
+        sourceRounds.forEach((round) => {
+          store.rounds.push({
+            id: uid(),
+            campaign_id: id,
+            round_index: round.round_index,
+            track_id: round.track_id,
+            car_id: round.car_id,
+            unlock_state: "unlocked",
+          });
+        });
         save(store);
         return withFlags(store, campaign);
       }

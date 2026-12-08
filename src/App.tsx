@@ -77,14 +77,44 @@ export default function App() {
     }
   }
 
+  async function startCampaign(id: string) {
+    setError(null);
+    try {
+      const started = await api.startCampaign(id);
+      setHomeTab("in-progress");
+      await refreshCampaigns();
+      setView({ name: "campaign", campaignId: started.id });
+    } catch (e) {
+      setError(String(e));
+    }
+  }
+
+  async function endCampaign(id: string) {
+    if (
+      !confirm(
+        "End this campaign? It will move to Completed. Recorded results are kept.",
+      )
+    ) {
+      return;
+    }
+    setError(null);
+    try {
+      await api.endCampaign(id);
+      await refreshCampaigns();
+      setView({ name: "home" });
+    } catch (e) {
+      setError(String(e));
+    }
+  }
+
   function emptyCopy(tab: HomeTab) {
     if (tab === "completed") {
-      return "No completed campaigns yet. Finish every round to see them here.";
+      return "No completed campaigns yet. End a campaign or finish every round to see them here.";
     }
     if (tab === "favourites") {
       return "No favourite campaigns yet. Star a campaign to keep it here.";
     }
-    return "No campaigns in progress. Create one or open a favourite.";
+    return "No campaigns in progress. Create one or start a favourite.";
   }
 
   return (
@@ -203,8 +233,30 @@ export default function App() {
                         >
                           Edit
                         </button>
+                        {homeTab === "favourites" && (
+                          <button
+                            className="btn btn-primary"
+                            type="button"
+                            onClick={() => startCampaign(c.id)}
+                          >
+                            Start campaign
+                          </button>
+                        )}
+                        {homeTab === "in-progress" && (
+                          <button
+                            className="btn btn-secondary"
+                            type="button"
+                            onClick={() => endCampaign(c.id)}
+                          >
+                            End campaign
+                          </button>
+                        )}
                         <button
-                          className="btn btn-primary"
+                          className={
+                            homeTab === "favourites"
+                              ? "btn btn-secondary"
+                              : "btn btn-primary"
+                          }
                           type="button"
                           onClick={() =>
                             setView({ name: "campaign", campaignId: c.id })
@@ -281,6 +333,15 @@ export default function App() {
                 >
                   Edit
                 </button>
+                {!campaign.completed && (
+                  <button
+                    className="btn btn-secondary"
+                    type="button"
+                    onClick={() => endCampaign(campaign.id)}
+                  >
+                    End campaign
+                  </button>
+                )}
                 <button
                   className="btn btn-secondary"
                   type="button"
