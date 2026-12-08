@@ -25,6 +25,8 @@ pub fn run() {
             commands::list_campaigns,
             commands::get_campaign,
             commands::create_campaign,
+            commands::update_campaign,
+            commands::set_campaign_favourite,
             commands::delete_campaign,
             commands::list_rounds,
             commands::get_round_detail,

@@ -5,6 +5,7 @@ import type {
   CatalogTrack,
   CreateCampaignInput,
   ImportResultSummary,
+  UpdateCampaignInput,
   LoadRaceResult,
   ManualResultInput,
   Round,
@@ -30,6 +31,10 @@ export const api = {
   getCampaign: (id: string) => call<Campaign>("get_campaign", { id }),
   createCampaign: (input: CreateCampaignInput) =>
     call<Campaign>("create_campaign", { input }),
+  updateCampaign: (input: UpdateCampaignInput) =>
+    call<Campaign>("update_campaign", { input }),
+  setCampaignFavourite: (id: string, favourite: boolean) =>
+    call<Campaign>("set_campaign_favourite", { id, favourite }),
   deleteCampaign: (id: string) => call<void>("delete_campaign", { id }),
   listRounds: (campaignId: string) =>
     call<Round[]>("list_rounds", { campaignId }),

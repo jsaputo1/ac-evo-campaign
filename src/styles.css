@@ -228,6 +228,45 @@ button {
   background: #fff;
 }
 
+.tabs {
+  display: flex;
+  gap: 0.35rem;
+  margin: 0.35rem 0 1rem;
+  padding: 0.25rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--paper);
+  width: fit-content;
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+
+.tab {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  border-radius: 8px;
+  padding: 0.45rem 0.85rem;
+  font-weight: 700;
+}
+
+.tab.is-active {
+  background: var(--asphalt);
+  color: #fff;
+}
+
+.fav-mark {
+  margin-left: 0.4rem;
+  color: var(--signal);
+  font-size: 0.95rem;
+  vertical-align: 0.05em;
+}
+
+.fav-btn.is-fav {
+  border-color: var(--signal);
+  color: var(--signal);
+}
+
 .list {
   display: flex;
   flex-direction: column;

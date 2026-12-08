@@ -43,7 +43,8 @@ pub fn open_db() -> Result<Connection, String> {
             opponent_count INTEGER NOT NULL,
             one_make INTEGER NOT NULL,
             created_at TEXT NOT NULL,
-            updated_at TEXT NOT NULL
+            updated_at TEXT NOT NULL,
+            favourite INTEGER NOT NULL DEFAULT 0
         );
         CREATE TABLE IF NOT EXISTS rounds (
             id TEXT PRIMARY KEY,
@@ -76,8 +77,13 @@ pub fn open_db() -> Result<Connection, String> {
     .map_err(|e| e.to_string())?;
     migrate_campaign_skill_columns(&conn)?;
     migrate_result_schema(&conn)?;
+    migrate_campaign_favourite_column(&conn)?;
     seed_catalogs(&conn)?;
     Ok(conn)
+}
+
+fn migrate_campaign_favourite_column(conn: &Connection) -> Result<(), String> {
+    add_column_if_missing(conn, "campaigns", "favourite", "INTEGER NOT NULL DEFAULT 0")
 }
 
 fn table_columns(conn: &Connection, table: &str) -> Result<Vec<String>, String> {
@@ -274,6 +280,21 @@ pub fn list_tracks(conn: &Connection) -> Result<Vec<CatalogTrack>, String> {
         .map_err(|e| e.to_string())
 }
 
+const CAMPAIGN_SELECT: &str = "
+    SELECT id, name, practice_minutes, qualifying_minutes, race_laps, ai_difficulty,
+           opponent_count, one_make, created_at, updated_at, ai_skill_min, ai_skill_max,
+           COALESCE(favourite, 0),
+           CASE
+             WHEN EXISTS (SELECT 1 FROM rounds r WHERE r.campaign_id = campaigns.id)
+              AND NOT EXISTS (
+                SELECT 1 FROM rounds r
+                WHERE r.campaign_id = campaigns.id AND r.unlock_state != 'completed'
+              )
+             THEN 1 ELSE 0
+           END
+    FROM campaigns
+";
+
 fn map_campaign(r: &rusqlite::Row<'_>) -> rusqlite::Result<Campaign> {
     let ai_difficulty: i64 = r.get(5)?;
     let ai_skill_min: i64 = r.get(10).unwrap_or_else(|_| (ai_difficulty - 5).clamp(0, 100));
@@ -291,16 +312,14 @@ fn map_campaign(r: &rusqlite::Row<'_>) -> rusqlite::Result<Campaign> {
         one_make: r.get::<_, i64>(7)? != 0,
         created_at: r.get(8)?,
         updated_at: r.get(9)?,
+        favourite: r.get::<_, i64>(12).unwrap_or(0) != 0,
+        completed: r.get::<_, i64>(13).unwrap_or(0) != 0,
     })
 }
 
 pub fn list_campaigns(conn: &Connection) -> Result<Vec<Campaign>, String> {
     let mut stmt = conn
-        .prepare(
-            "SELECT id, name, practice_minutes, qualifying_minutes, race_laps, ai_difficulty,
-                    opponent_count, one_make, created_at, updated_at, ai_skill_min, ai_skill_max
-             FROM campaigns ORDER BY updated_at DESC",
-        )
+        .prepare(&format!("{CAMPAIGN_SELECT} ORDER BY updated_at DESC"))
         .map_err(|e| e.to_string())?;
     let rows = stmt
         .query_map([], map_campaign)
@@ -311,9 +330,7 @@ pub fn list_campaigns(conn: &Connection) -> Result<Vec<Campaign>, String> {
 
 pub fn get_campaign(conn: &Connection, id: &str) -> Result<Campaign, String> {
     conn.query_row(
-        "SELECT id, name, practice_minutes, qualifying_minutes, race_laps, ai_difficulty,
-                opponent_count, one_make, created_at, updated_at, ai_skill_min, ai_skill_max
-         FROM campaigns WHERE id = ?1",
+        &format!("{CAMPAIGN_SELECT} WHERE id = ?1"),
         params![id],
         map_campaign,
     )
@@ -346,8 +363,8 @@ pub fn create_campaign(conn: &Connection, input: CreateCampaignInput) -> Result<
     tx.execute(
         "INSERT INTO campaigns
          (id, name, practice_minutes, qualifying_minutes, race_laps, ai_difficulty,
-          opponent_count, one_make, created_at, updated_at, ai_skill_min, ai_skill_max)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
+          opponent_count, one_make, created_at, updated_at, ai_skill_min, ai_skill_max, favourite)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, 0)",
         params![
             id,
             input.name.trim(),
@@ -383,6 +400,123 @@ pub fn create_campaign(conn: &Connection, input: CreateCampaignInput) -> Result<
 
     tx.commit().map_err(|e| e.to_string())?;
     get_campaign(conn, &id)
+}
+
+fn normalize_skill(min: i64, max: i64, difficulty: i64) -> (i64, i64, i64) {
+    let mut skill_min = min.clamp(0, 100);
+    let mut skill_max = max.clamp(0, 100);
+    if skill_min == 0 && skill_max == 0 && difficulty > 0 {
+        skill_min = (difficulty - 5).clamp(0, 100);
+        skill_max = (difficulty + 5).clamp(0, 100);
+    }
+    if skill_min > skill_max {
+        std::mem::swap(&mut skill_min, &mut skill_max);
+    }
+    let ai_difficulty = ((skill_min + skill_max) / 2).clamp(0, 100);
+    (skill_min, skill_max, ai_difficulty)
+}
+
+pub fn update_campaign(conn: &Connection, input: UpdateCampaignInput) -> Result<Campaign, String> {
+    if input.name.trim().is_empty() {
+        return Err("Campaign name is required".into());
+    }
+    if input.rounds.is_empty() {
+        return Err("Add at least one round".into());
+    }
+    let existing = list_rounds(conn, &input.id)?;
+    get_campaign(conn, &input.id)?;
+
+    let now = Utc::now().to_rfc3339();
+    let (skill_min, skill_max, ai_difficulty) =
+        normalize_skill(input.ai_skill_min, input.ai_skill_max, input.ai_difficulty);
+    let tx = conn.unchecked_transaction().map_err(|e| e.to_string())?;
+
+    tx.execute(
+        "UPDATE campaigns SET
+            name = ?1,
+            practice_minutes = ?2,
+            qualifying_minutes = ?3,
+            race_laps = ?4,
+            ai_difficulty = ?5,
+            opponent_count = ?6,
+            one_make = ?7,
+            updated_at = ?8,
+            ai_skill_min = ?9,
+            ai_skill_max = ?10
+         WHERE id = ?11",
+        params![
+            input.name.trim(),
+            input.practice_minutes,
+            input.qualifying_minutes,
+            input.race_laps,
+            ai_difficulty,
+            input.opponent_count.max(0),
+            if input.one_make { 1 } else { 0 },
+            now,
+            skill_min,
+            skill_max,
+            input.id
+        ],
+    )
+    .map_err(|e| e.to_string())?;
+
+    // Avoid UNIQUE(campaign_id, round_index) collisions while reordering.
+    tx.execute(
+        "UPDATE rounds SET round_index = round_index + 10000 WHERE campaign_id = ?1",
+        params![input.id],
+    )
+    .map_err(|e| e.to_string())?;
+
+    let mut keep_ids: Vec<String> = Vec::new();
+    for (index, draft) in input.rounds.iter().enumerate() {
+        let round_index = index as i64 + 1;
+        if let Some(rid) = draft.id.as_ref().filter(|id| !id.is_empty()) {
+            let n = tx
+                .execute(
+                    "UPDATE rounds SET round_index = ?1, track_id = ?2, car_id = ?3
+                     WHERE id = ?4 AND campaign_id = ?5",
+                    params![round_index, draft.track_id, draft.car_id, rid, input.id],
+                )
+                .map_err(|e| e.to_string())?;
+            if n == 0 {
+                return Err(format!("Round {rid} does not belong to this campaign"));
+            }
+            keep_ids.push(rid.clone());
+        } else {
+            let id = Uuid::new_v4().to_string();
+            tx.execute(
+                "INSERT INTO rounds (id, campaign_id, round_index, track_id, car_id, unlock_state)
+                 VALUES (?1, ?2, ?3, ?4, ?5, 'unlocked')",
+                params![id, input.id, round_index, draft.track_id, draft.car_id],
+            )
+            .map_err(|e| e.to_string())?;
+            keep_ids.push(id);
+        }
+    }
+
+    let existing_ids: Vec<String> = existing.into_iter().map(|r| r.id).collect();
+    for old_id in existing_ids {
+        if !keep_ids.iter().any(|k| k == &old_id) {
+            tx.execute("DELETE FROM rounds WHERE id = ?1", params![old_id])
+                .map_err(|e| e.to_string())?;
+        }
+    }
+
+    tx.commit().map_err(|e| e.to_string())?;
+    get_campaign(conn, &input.id)
+}
+
+pub fn set_campaign_favourite(
+    conn: &Connection,
+    id: &str,
+    favourite: bool,
+) -> Result<Campaign, String> {
+    conn.execute(
+        "UPDATE campaigns SET favourite = ?1 WHERE id = ?2",
+        params![if favourite { 1 } else { 0 }, id],
+    )
+    .map_err(|e| e.to_string())?;
+    get_campaign(conn, id)
 }
 
 pub fn delete_campaign(conn: &Connection, id: &str) -> Result<(), String> {

@@ -4,6 +4,7 @@ import type {
   CatalogTrack,
   CreateCampaignInput,
   ManualResultInput,
+  UpdateCampaignInput,
   RaceLap,
   Round,
   RoundDetail,
@@ -53,6 +54,17 @@ function now() {
   return new Date().toISOString();
 }
 
+function withFlags(store: Store, campaign: Campaign): Campaign {
+  const rounds = store.rounds.filter((r) => r.campaign_id === campaign.id);
+  return {
+    ...campaign,
+    favourite: Boolean(campaign.favourite),
+    completed:
+      rounds.length > 0 &&
+      rounds.every((r) => r.unlock_state === "completed"),
+  };
+}
+
 function enrichRound(r: Round): Round {
   const track = TRACKS.find((t) => t.id === r.track_id);
   const car = CARS.find((c) => c.id === r.car_id);
@@ -93,13 +105,13 @@ export const webStore = {
       case "list_tracks":
         return TRACKS;
       case "list_campaigns":
-        return [...store.campaigns].sort((a, b) =>
-          b.updated_at.localeCompare(a.updated_at),
-        );
+        return [...store.campaigns]
+          .sort((a, b) => b.updated_at.localeCompare(a.updated_at))
+          .map((c) => withFlags(store, c));
       case "get_campaign": {
         const c = store.campaigns.find((x) => x.id === args?.id);
         if (!c) throw new Error("Campaign not found");
-        return c;
+        return withFlags(store, c);
       }
       case "create_campaign": {
         const input = args?.input as CreateCampaignInput;
@@ -127,6 +139,8 @@ export const webStore = {
           ai_skill_max: skillMax,
           opponent_count: input.opponent_count,
           one_make: input.one_make,
+          favourite: false,
+          completed: false,
           created_at: ts,
           updated_at: ts,
         };
@@ -142,7 +156,84 @@ export const webStore = {
           });
         });
         save(store);
-        return campaign;
+        return withFlags(store, campaign);
+      }
+      case "update_campaign": {
+        const input = args?.input as UpdateCampaignInput;
+        const campaign = store.campaigns.find((c) => c.id === input.id);
+        if (!campaign) throw new Error("Campaign not found");
+        if (!input.name.trim()) throw new Error("Campaign name is required");
+        if (!input.rounds.length) throw new Error("Add at least one round");
+        let skillMin = Math.max(0, Math.min(100, input.ai_skill_min ?? 0));
+        let skillMax = Math.max(0, Math.min(100, input.ai_skill_max ?? 0));
+        if (skillMin === 0 && skillMax === 0 && input.ai_difficulty > 0) {
+          skillMin = Math.max(0, input.ai_difficulty - 5);
+          skillMax = Math.min(100, input.ai_difficulty + 5);
+        }
+        if (skillMin > skillMax) {
+          const t = skillMin;
+          skillMin = skillMax;
+          skillMax = t;
+        }
+        campaign.name = input.name.trim();
+        campaign.practice_minutes = input.practice_minutes;
+        campaign.qualifying_minutes = input.qualifying_minutes;
+        campaign.race_laps = input.race_laps;
+        campaign.ai_difficulty = Math.round((skillMin + skillMax) / 2);
+        campaign.ai_skill_min = skillMin;
+        campaign.ai_skill_max = skillMax;
+        campaign.opponent_count = input.opponent_count;
+        campaign.one_make = input.one_make;
+        campaign.updated_at = now();
+
+        const keepIds: string[] = [];
+        input.rounds.forEach((draft, index) => {
+          if (draft.id) {
+            const round = store.rounds.find(
+              (r) => r.id === draft.id && r.campaign_id === input.id,
+            );
+            if (!round) {
+              throw new Error(`Round ${draft.id} does not belong to this campaign`);
+            }
+            round.round_index = index + 1;
+            round.track_id = draft.track_id;
+            round.car_id = draft.car_id;
+            keepIds.push(round.id);
+          } else {
+            const id = uid();
+            store.rounds.push({
+              id,
+              campaign_id: input.id,
+              round_index: index + 1,
+              track_id: draft.track_id,
+              car_id: draft.car_id,
+              unlock_state: "unlocked",
+            });
+            keepIds.push(id);
+          }
+        });
+        const removed = store.rounds.filter(
+          (r) => r.campaign_id === input.id && !keepIds.includes(r.id),
+        );
+        const removedIds = new Set(removed.map((r) => r.id));
+        store.rounds = store.rounds.filter((r) => !removedIds.has(r.id));
+        store.results = store.results.filter((r) => !removedIds.has(r.round_id));
+        store.entries = store.entries.filter((e) =>
+          store.results.some((r) => r.id === e.result_id),
+        );
+        store.laps = store.laps.filter((l) =>
+          store.results.some((r) => r.id === l.result_id),
+        );
+        save(store);
+        return withFlags(store, campaign);
+      }
+      case "set_campaign_favourite": {
+        const id = String(args?.id);
+        const campaign = store.campaigns.find((c) => c.id === id);
+        if (!campaign) throw new Error("Campaign not found");
+        campaign.favourite = Boolean(args?.favourite);
+        save(store);
+        return withFlags(store, campaign);
       }
       case "delete_campaign": {
         const id = String(args?.id);

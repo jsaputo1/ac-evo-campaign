@@ -37,6 +37,25 @@ pub fn create_campaign(
 }
 
 #[tauri::command]
+pub fn update_campaign(
+    state: State<'_, DbState>,
+    input: UpdateCampaignInput,
+) -> Result<Campaign, String> {
+    let conn = state.conn.lock().map_err(|e| e.to_string())?;
+    db::update_campaign(&conn, input)
+}
+
+#[tauri::command]
+pub fn set_campaign_favourite(
+    state: State<'_, DbState>,
+    id: String,
+    favourite: bool,
+) -> Result<Campaign, String> {
+    let conn = state.conn.lock().map_err(|e| e.to_string())?;
+    db::set_campaign_favourite(&conn, &id, favourite)
+}
+
+#[tauri::command]
 pub fn delete_campaign(state: State<'_, DbState>, id: String) -> Result<(), String> {
     let conn = state.conn.lock().map_err(|e| e.to_string())?;
     db::delete_campaign(&conn, &id)

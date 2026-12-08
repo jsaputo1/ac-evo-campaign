@@ -27,6 +27,9 @@ pub struct Campaign {
     pub ai_skill_max: i64,
     pub opponent_count: i64,
     pub one_make: bool,
+    pub favourite: bool,
+    /// True when every round has a recorded result.
+    pub completed: bool,
     pub created_at: String,
     pub updated_at: String,
 }
@@ -63,6 +66,28 @@ pub struct CreateCampaignInput {
     pub opponent_count: i64,
     pub one_make: bool,
     pub rounds: Vec<RoundSeed>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RoundDraft {
+    pub id: Option<String>,
+    pub track_id: String,
+    pub car_id: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct UpdateCampaignInput {
+    pub id: String,
+    pub name: String,
+    pub practice_minutes: i64,
+    pub qualifying_minutes: i64,
+    pub race_laps: i64,
+    pub ai_difficulty: i64,
+    pub ai_skill_min: i64,
+    pub ai_skill_max: i64,
+    pub opponent_count: i64,
+    pub one_make: bool,
+    pub rounds: Vec<RoundDraft>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

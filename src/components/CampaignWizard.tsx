@@ -1,8 +1,13 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
-import type { CatalogCar, CatalogTrack, CreateCampaignInput } from "../types";
+import type {
+  CatalogCar,
+  CatalogTrack,
+  CreateCampaignInput,
+  UpdateCampaignInput,
+} from "../types";
 
-type RoundDraft = { track_id: string; car_id: string };
+type RoundDraft = { id?: string; track_id: string; car_id: string };
 
 const defaultSettings = {
   name: "",
@@ -17,12 +22,15 @@ const defaultSettings = {
 };
 
 export function CampaignWizard({
+  campaignId,
   onCancel,
-  onCreated,
+  onSaved,
 }: {
+  campaignId?: string;
   onCancel: () => void;
-  onCreated: (campaignId: string) => void;
+  onSaved: (campaignId: string) => void;
 }) {
+  const editing = Boolean(campaignId);
   const [cars, setCars] = useState<CatalogCar[]>([]);
   const [tracks, setTracks] = useState<CatalogTrack[]>([]);
   const [settings, setSettings] = useState(defaultSettings);
@@ -32,21 +40,68 @@ export function CampaignWizard({
   const [randomCount, setRandomCount] = useState(5);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    Promise.all([api.listCars(), api.listTracks()])
-      .then(([c, t]) => {
+    let cancelled = false;
+    setReady(false);
+    (async () => {
+      try {
+        const [c, t] = await Promise.all([api.listCars(), api.listTracks()]);
+        if (cancelled) return;
         setCars(c);
         setTracks(t);
-        setRounds([
-          {
-            track_id: t[0]?.id ?? "",
-            car_id: c[0]?.id ?? "",
-          },
-        ]);
-      })
-      .catch((e) => setError(String(e)));
-  }, []);
+        if (campaignId) {
+          const [campaign, existing] = await Promise.all([
+            api.getCampaign(campaignId),
+            api.listRounds(campaignId),
+          ]);
+          if (cancelled) return;
+          setSettings({
+            name: campaign.name,
+            practice_minutes: campaign.practice_minutes,
+            qualifying_minutes: campaign.qualifying_minutes,
+            race_laps: campaign.race_laps,
+            ai_difficulty: campaign.ai_difficulty,
+            ai_skill_min: campaign.ai_skill_min,
+            ai_skill_max: campaign.ai_skill_max,
+            opponent_count: campaign.opponent_count,
+            one_make: campaign.one_make,
+          });
+          setRounds(
+            existing.length
+              ? existing.map((r) => ({
+                  id: r.id,
+                  track_id: r.track_id,
+                  car_id: r.car_id,
+                }))
+              : [
+                  {
+                    track_id: t[0]?.id ?? "",
+                    car_id: c[0]?.id ?? "",
+                  },
+                ],
+          );
+          setRandomCount(Math.max(existing.length, 1));
+        } else {
+          setSettings(defaultSettings);
+          setRounds([
+            {
+              track_id: t[0]?.id ?? "",
+              car_id: c[0]?.id ?? "",
+            },
+          ]);
+        }
+      } catch (e) {
+        if (!cancelled) setError(String(e));
+      } finally {
+        if (!cancelled) setReady(true);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [campaignId]);
 
   function updateRound(index: number, patch: Partial<RoundDraft>) {
     setRounds((prev) =>
@@ -55,6 +110,14 @@ export function CampaignWizard({
   }
 
   async function randomize() {
+    if (
+      editing &&
+      !confirm(
+        "Randomize replaces all rounds and deletes recorded results on rounds you drop. Continue?",
+      )
+    ) {
+      return;
+    }
     setError(null);
     try {
       const seeds = await api.randomizeRounds(randomCount);
@@ -68,12 +131,22 @@ export function CampaignWizard({
     setBusy(true);
     setError(null);
     try {
-      const input: CreateCampaignInput = {
-        ...settings,
-        rounds,
-      };
-      const campaign = await api.createCampaign(input);
-      onCreated(campaign.id);
+      if (campaignId) {
+        const input: UpdateCampaignInput = {
+          id: campaignId,
+          ...settings,
+          rounds,
+        };
+        const campaign = await api.updateCampaign(input);
+        onSaved(campaign.id);
+      } else {
+        const input: CreateCampaignInput = {
+          ...settings,
+          rounds,
+        };
+        const campaign = await api.createCampaign(input);
+        onSaved(campaign.id);
+      }
     } catch (e) {
       setError(String(e));
     } finally {
@@ -85,10 +158,13 @@ export function CampaignWizard({
     <section className="panel fade-in">
       <div className="section-head">
         <div>
-          <h2 className="panel-title">New campaign</h2>
+          <h2 className="panel-title">
+            {editing ? "Edit campaign" : "New campaign"}
+          </h2>
           <p className="panel-copy">
-            Shared session settings apply to every round. Choose car and track
-            per round.
+            {editing
+              ? "Change settings, cars, tracks, or laps even while the campaign is in progress. Recorded results stay on rounds you keep."
+              : "Shared session settings apply to every round. Choose car and track per round."}
           </p>
         </div>
         <button className="btn btn-secondary" type="button" onClick={onCancel}>
@@ -98,6 +174,9 @@ export function CampaignWizard({
 
       {error && <div className="error">{error}</div>}
 
+      {!ready ? (
+        <div className="empty">Loading campaign…</div>
+      ) : (
       <div className="inline-form">
         <div className="field">
           <label htmlFor="name">Campaign name</label>
@@ -244,6 +323,9 @@ export function CampaignWizard({
               <h3 className="panel-title">Rounds</h3>
               <p className="panel-copy">
                 Each round is Practice + Qualifying + Race.
+                {editing
+                  ? " Removing a round deletes its recorded results."
+                  : ""}
               </p>
             </div>
             <div className="row-actions">
@@ -283,7 +365,7 @@ export function CampaignWizard({
 
           <div className="list">
             {rounds.map((round, index) => (
-              <div className="round-row" key={index}>
+              <div className="round-row" key={round.id ?? `new-${index}`}>
                 <div className="round-meta" style={{ width: "100%" }}>
                   <strong>Round {index + 1}</strong>
                   <div className="grid-2" style={{ marginTop: "0.55rem" }}>
@@ -343,10 +425,17 @@ export function CampaignWizard({
             disabled={busy}
             onClick={submit}
           >
-            {busy ? "Creating…" : "Create campaign"}
+            {busy
+              ? editing
+                ? "Saving…"
+                : "Creating…"
+              : editing
+                ? "Save changes"
+                : "Create campaign"}
           </button>
         </div>
       </div>
+      )}
     </section>
   );
 }
