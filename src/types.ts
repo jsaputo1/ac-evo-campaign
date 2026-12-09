@@ -6,12 +6,14 @@ export interface CatalogCar {
   id: string;
   name: string;
   class_name: string;
+  country: string;
 }
 
 export interface CatalogTrack {
   id: string;
   name: string;
   layout: string;
+  country: string;
 }
 
 export interface Campaign {

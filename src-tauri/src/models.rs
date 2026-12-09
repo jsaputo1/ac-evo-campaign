@@ -5,6 +5,7 @@ pub struct CatalogCar {
     pub id: String,
     pub name: String,
     pub class_name: String,
+    pub country: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -12,6 +13,7 @@ pub struct CatalogTrack {
     pub id: String,
     pub name: String,
     pub layout: String,
+    pub country: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

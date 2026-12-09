@@ -296,6 +296,7 @@ button {
   display: flex;
   flex-direction: column;
   gap: 0.7rem;
+  overflow: visible;
 }
 
 .campaign-card {
@@ -450,8 +451,164 @@ button {
   color: #fff;
 }
 
+.round-row:has(.catalog-picker.is-open) {
+  z-index: 8;
+}
+
+.flag {
+  width: 1.55rem;
+  height: 1.05rem;
+  object-fit: cover;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px rgba(20, 24, 31, 0.15);
+  flex-shrink: 0;
+  background: #e8edf4;
+}
+
+.car-logo {
+  width: 1.9rem;
+  height: 1.9rem;
+  padding: 0.16rem;
+  object-fit: contain;
+  border-radius: 5px;
+  box-shadow: 0 0 0 1px rgba(20, 24, 31, 0.12);
+  flex-shrink: 0;
+  background: #fff;
+}
+
+.badge-class {
+  background: rgba(42, 49, 64, 0.1);
+  color: var(--asphalt);
+  text-transform: none;
+  letter-spacing: 0.02em;
+}
+
+.catalog-picker {
+  position: relative;
+  z-index: 1;
+}
+
+.catalog-picker.is-open {
+  z-index: 12;
+}
+
+.catalog-picker-trigger {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 2.7rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0.4rem 0.7rem;
+  background: #fff;
+  text-align: left;
+}
+
+.catalog-picker-trigger:hover,
+.catalog-picker.is-open .catalog-picker-trigger {
+  border-color: var(--asphalt);
+}
+
+.catalog-picker-choice {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-width: 0;
+  width: 100%;
+}
+
+.catalog-picker-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 0.05rem;
+  min-width: 0;
+  flex: 1;
+}
+
+.catalog-picker-copy strong {
+  font-size: 0.95rem;
+  font-weight: 650;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.catalog-picker-panel {
+  position: absolute;
+  top: calc(100% + 0.3rem);
+  left: 0;
+  right: 0;
+  min-width: 18rem;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  padding: 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: var(--shadow);
+}
+
+.catalog-picker-search,
+.catalog-picker-filters select {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0.45rem 0.6rem;
+  background: #fff;
+}
+
+.catalog-picker-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+  gap: 0.5rem;
+}
+
+.catalog-picker-filters label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.catalog-picker-list {
+  max-height: 16rem;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.catalog-picker-option {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  width: 100%;
+  border: 0;
+  border-radius: 8px;
+  padding: 0.45rem 0.5rem;
+  background: transparent;
+  text-align: left;
+}
+
+.catalog-picker-option:hover,
+.catalog-picker-option.is-selected {
+  background: rgba(42, 49, 64, 0.08);
+}
+
+.catalog-picker-empty {
+  padding: 0.6rem 0.4rem;
+}
+
 .round-row,
 .campaign-row {
+  position: relative;
+  z-index: 1;
   display: grid;
   grid-template-columns: 1fr auto;
   gap: 0.8rem;

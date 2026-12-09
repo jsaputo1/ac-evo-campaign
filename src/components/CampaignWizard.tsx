@@ -7,6 +7,8 @@ import type {
   RoundSettingsDraft,
   UpdateCampaignInput,
 } from "../types";
+import { CarPicker } from "./CarPicker";
+import { TrackPicker } from "./TrackPicker";
 
 type RoundDraft = {
   id?: string;
@@ -445,33 +447,19 @@ export function CampaignWizard({
                   <div className="grid-2" style={{ marginTop: "0.55rem" }}>
                     <div className="field">
                       <label>Track</label>
-                      <select
+                      <TrackPicker
+                        tracks={tracks}
                         value={round.track_id}
-                        onChange={(e) =>
-                          updateRound(index, { track_id: e.target.value })
-                        }
-                      >
-                        {tracks.map((t) => (
-                          <option key={t.id} value={t.id}>
-                            {t.name} — {t.layout}
-                          </option>
-                        ))}
-                      </select>
+                        onChange={(track_id) => updateRound(index, { track_id })}
+                      />
                     </div>
                     <div className="field">
                       <label>Car</label>
-                      <select
+                      <CarPicker
+                        cars={cars}
                         value={round.car_id}
-                        onChange={(e) =>
-                          updateRound(index, { car_id: e.target.value })
-                        }
-                      >
-                        {cars.map((c) => (
-                          <option key={c.id} value={c.id}>
-                            {c.name} ({c.class_name})
-                          </option>
-                        ))}
-                      </select>
+                        onChange={(car_id) => updateRound(index, { car_id })}
+                      />
                     </div>
                   </div>
                   <div className="round-customize">

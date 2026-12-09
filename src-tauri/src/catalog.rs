@@ -143,8 +143,9 @@ pub fn default_tracks() -> Vec<CatalogTrack> {
         .into_iter()
         .map(|e| CatalogTrack {
             id: catalog_id_for(&e),
-            name: e.track,
+            name: e.track.clone(),
             layout: e.layout,
+            country: track_country(&e.track).to_string(),
         })
         .collect()
 }
@@ -154,5 +155,63 @@ fn car(id: &str, name: &str, class_name: &str) -> CatalogCar {
         id: id.to_string(),
         name: name.to_string(),
         class_name: class_name.to_string(),
+        country: car_country(id).to_string(),
+    }
+}
+
+fn car_country(id: &str) -> &'static str {
+    const RULES: &[(&str, &str)] = &[
+        ("abarth", "IT"),
+        ("alfa_romeo", "IT"),
+        ("alpine", "FR"),
+        ("audi", "DE"),
+        ("bmw", "DE"),
+        ("caterham", "GB"),
+        ("chevrolet", "US"),
+        ("dallara", "IT"),
+        ("ferrari", "IT"),
+        ("ford", "US"),
+        ("honda", "JP"),
+        ("hyundai", "KR"),
+        ("ktm", "AT"),
+        ("lamborghini", "IT"),
+        ("lancia", "IT"),
+        ("lotus", "GB"),
+        ("maserati", "IT"),
+        ("mazda", "JP"),
+        ("mercedes", "DE"),
+        ("mini", "GB"),
+        ("nissan", "JP"),
+        ("peugeot", "FR"),
+        ("porsche", "DE"),
+        ("renault", "FR"),
+        ("toyota", "JP"),
+        ("volkswagen", "DE"),
+    ];
+    for (prefix, code) in RULES {
+        if id.starts_with(prefix) {
+            return code;
+        }
+    }
+    "UN"
+}
+
+fn track_country(name: &str) -> &'static str {
+    match name {
+        "Brands Hatch" | "Donington Park" | "Oulton Park" => "GB",
+        "Circuit Of The Americas"
+        | "Laguna Seca"
+        | "Road Atlanta"
+        | "Sebring International Raceway"
+        | "Watkins Glen International" => "US",
+        "Circuit de Spa Francorchamps" => "BE",
+        "Fuji Speedway" | "Suzuka" => "JP",
+        "Imola" | "Monza" => "IT",
+        "Kyalami" => "ZA",
+        "Mount Panorama" => "AU",
+        "Nurburgring" => "DE",
+        "Paul Ricard" => "FR",
+        "Red Bull Ring" => "AT",
+        _ => "UN",
     }
 }

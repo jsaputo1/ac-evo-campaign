@@ -26,12 +26,14 @@ pub fn open_db() -> Result<Connection, String> {
         CREATE TABLE IF NOT EXISTS catalog_cars (
             id TEXT PRIMARY KEY,
             name TEXT NOT NULL,
-            class_name TEXT NOT NULL
+            class_name TEXT NOT NULL,
+            country TEXT NOT NULL DEFAULT 'UN'
         );
         CREATE TABLE IF NOT EXISTS catalog_tracks (
             id TEXT PRIMARY KEY,
             name TEXT NOT NULL,
-            layout TEXT NOT NULL
+            layout TEXT NOT NULL,
+            country TEXT NOT NULL DEFAULT 'UN'
         );
         CREATE TABLE IF NOT EXISTS campaigns (
             id TEXT PRIMARY KEY,
@@ -81,6 +83,7 @@ pub fn open_db() -> Result<Connection, String> {
     migrate_campaign_favourite_column(&conn)?;
     migrate_campaign_ended_column(&conn)?;
     migrate_round_settings_columns(&conn)?;
+    migrate_catalog_country_columns(&conn)?;
     seed_catalogs(&conn)?;
     Ok(conn)
 }
@@ -91,6 +94,22 @@ fn migrate_campaign_favourite_column(conn: &Connection) -> Result<(), String> {
 
 fn migrate_campaign_ended_column(conn: &Connection) -> Result<(), String> {
     add_column_if_missing(conn, "campaigns", "ended", "INTEGER NOT NULL DEFAULT 0")
+}
+
+fn migrate_catalog_country_columns(conn: &Connection) -> Result<(), String> {
+    add_column_if_missing(
+        conn,
+        "catalog_cars",
+        "country",
+        "TEXT NOT NULL DEFAULT 'UN'",
+    )?;
+    add_column_if_missing(
+        conn,
+        "catalog_tracks",
+        "country",
+        "TEXT NOT NULL DEFAULT 'UN'",
+    )?;
+    Ok(())
 }
 
 fn migrate_round_settings_columns(conn: &Connection) -> Result<(), String> {
@@ -208,11 +227,12 @@ fn seed_catalogs(conn: &Connection) -> Result<(), String> {
     let cars = default_cars();
     for car in &cars {
         conn.execute(
-            "INSERT INTO catalog_cars (id, name, class_name) VALUES (?1, ?2, ?3)
+            "INSERT INTO catalog_cars (id, name, class_name, country) VALUES (?1, ?2, ?3, ?4)
              ON CONFLICT(id) DO UPDATE SET
                name = excluded.name,
-               class_name = excluded.class_name",
-            params![car.id, car.name, car.class_name],
+               class_name = excluded.class_name,
+               country = excluded.country",
+            params![car.id, car.name, car.class_name, car.country],
         )
         .map_err(|e| e.to_string())?;
     }
@@ -220,11 +240,12 @@ fn seed_catalogs(conn: &Connection) -> Result<(), String> {
     let tracks = default_tracks();
     for track in &tracks {
         conn.execute(
-            "INSERT INTO catalog_tracks (id, name, layout) VALUES (?1, ?2, ?3)
+            "INSERT INTO catalog_tracks (id, name, layout, country) VALUES (?1, ?2, ?3, ?4)
              ON CONFLICT(id) DO UPDATE SET
                name = excluded.name,
-               layout = excluded.layout",
-            params![track.id, track.name, track.layout],
+               layout = excluded.layout,
+               country = excluded.country",
+            params![track.id, track.name, track.layout, track.country],
         )
         .map_err(|e| e.to_string())?;
     }
@@ -267,7 +288,7 @@ fn seed_catalogs(conn: &Connection) -> Result<(), String> {
 
 pub fn list_cars(conn: &Connection) -> Result<Vec<CatalogCar>, String> {
     let mut stmt = conn
-        .prepare("SELECT id, name, class_name FROM catalog_cars ORDER BY class_name, name")
+        .prepare("SELECT id, name, class_name, country FROM catalog_cars ORDER BY name COLLATE NOCASE")
         .map_err(|e| e.to_string())?;
     let rows = stmt
         .query_map([], |r| {
@@ -275,6 +296,7 @@ pub fn list_cars(conn: &Connection) -> Result<Vec<CatalogCar>, String> {
                 id: r.get(0)?,
                 name: r.get(1)?,
                 class_name: r.get(2)?,
+                country: r.get(3)?,
             })
         })
         .map_err(|e| e.to_string())?;
@@ -284,7 +306,7 @@ pub fn list_cars(conn: &Connection) -> Result<Vec<CatalogCar>, String> {
 
 pub fn list_tracks(conn: &Connection) -> Result<Vec<CatalogTrack>, String> {
     let mut stmt = conn
-        .prepare("SELECT id, name, layout FROM catalog_tracks ORDER BY name, layout")
+        .prepare("SELECT id, name, layout, country FROM catalog_tracks ORDER BY name COLLATE NOCASE, layout COLLATE NOCASE")
         .map_err(|e| e.to_string())?;
     let rows = stmt
         .query_map([], |r| {
@@ -292,6 +314,7 @@ pub fn list_tracks(conn: &Connection) -> Result<Vec<CatalogTrack>, String> {
                 id: r.get(0)?,
                 name: r.get(1)?,
                 layout: r.get(2)?,
+                country: r.get(3)?,
             })
         })
         .map_err(|e| e.to_string())?;

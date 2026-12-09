@@ -142,9 +142,12 @@ export const webStore = {
     const store = load();
     switch (cmd) {
       case "list_cars":
-        return CARS;
+        return [...CARS].sort((a, b) => a.name.localeCompare(b.name));
       case "list_tracks":
-        return TRACKS;
+        return [...TRACKS].sort(
+          (a, b) =>
+            a.name.localeCompare(b.name) || a.layout.localeCompare(b.layout),
+        );
       case "list_campaigns":
         return [...store.campaigns]
           .sort((a, b) => b.updated_at.localeCompare(a.updated_at))
