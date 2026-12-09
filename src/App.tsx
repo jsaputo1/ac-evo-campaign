@@ -4,12 +4,16 @@ import { CampaignWizard } from "./components/CampaignWizard";
 import { CampaignListRow } from "./components/CampaignListRow";
 import { HeartButton } from "./components/HeartButton";
 import { RoundDetailView } from "./components/RoundDetailView";
+import { DragHandle } from "./components/DragHandle";
 import {
   roundSettings,
   settingsSummary,
   unlockBadgeClass,
   unlockLabel,
 } from "./lib/format";
+import { moveItem } from "./lib/reorder";
+import { campaignInputFrom } from "./lib/rounds";
+import { useSortable } from "./lib/useSortable";
 import type { Campaign, Round } from "./types";
 import "./styles.css";
 
@@ -265,6 +269,9 @@ export default function App() {
                   {campaign.qualifying_minutes}m qualifying, {campaign.race_laps}{" "}
                   race laps, AI {campaign.ai_skill_min}–{campaign.ai_skill_max}%
                   {campaign.one_make ? ", one-make" : ", mixed"}.
+                  {!view.readOnly && rounds.length > 1
+                    ? " Drag the grip to reorder rounds."
+                    : ""}
                 </p>
               </div>
               <div className="row-actions">
@@ -302,51 +309,21 @@ export default function App() {
               </div>
             </div>
 
-            <div className="list">
-              {rounds.map((round) => (
-                <div
-                  className={`round-row${round.customized ? " is-custom" : ""}`}
-                  key={round.id}
-                >
-                  <div className="round-meta">
-                    <div className="round-head">
-                      <strong>
-                        Round {round.round_index}: {round.track_name} (
-                        {round.track_layout})
-                      </strong>
-                      {round.customized ? (
-                        <span className="badge badge-custom">Custom</span>
-                      ) : null}
-                    </div>
-                    <span className="muted">
-                      {round.car_name} · {round.car_class}
-                      {round.customized
-                        ? ` · ${settingsSummary(roundSettings(campaign, round))}`
-                        : ""}
-                    </span>
-                    <span className={unlockBadgeClass(round.unlock_state)}>
-                      {unlockLabel(round.unlock_state)}
-                    </span>
-                  </div>
-                  <div className="row-actions">
-                    <button
-                      className="btn btn-primary"
-                      type="button"
-                      onClick={() =>
-                        setView({
-                          name: "round",
-                          campaignId: campaign.id,
-                          roundId: round.id,
-                          readOnly: view.readOnly,
-                        })
-                      }
-                    >
-                      Open round
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
+            <CampaignRoundList
+              campaign={campaign}
+              rounds={rounds}
+              readOnly={Boolean(view.readOnly)}
+              onOpen={(roundId) =>
+                setView({
+                  name: "round",
+                  campaignId: campaign.id,
+                  roundId,
+                  readOnly: view.readOnly,
+                })
+              }
+              onReordered={setRounds}
+              onError={setError}
+            />
           </section>
         )}
 
@@ -365,6 +342,84 @@ export default function App() {
           />
         )}
       </main>
+    </div>
+  );
+}
+
+function CampaignRoundList({
+  campaign,
+  rounds,
+  readOnly,
+  onOpen,
+  onReordered,
+  onError,
+}: {
+  campaign: Campaign;
+  rounds: Round[];
+  readOnly: boolean;
+  onOpen: (roundId: string) => void;
+  onReordered: (rounds: Round[]) => void;
+  onError: (message: string | null) => void;
+}) {
+  const canSort = !readOnly && rounds.length > 1;
+  const sortable = useSortable(async (from, to) => {
+    const next = moveItem(rounds, from, to).map((round, index) => ({
+      ...round,
+      round_index: index + 1,
+    }));
+    onReordered(next);
+    onError(null);
+    try {
+      await api.updateCampaign(campaignInputFrom(campaign, next));
+    } catch (e) {
+      onError(String(e));
+    }
+  });
+
+  return (
+    <div className="list">
+      {rounds.map((round, index) => (
+        <div
+          className={`round-row${round.customized ? " is-custom" : ""} ${canSort ? sortable.itemClass(index) : ""}`}
+          key={round.id}
+          {...(canSort ? sortable.itemProps(index) : {})}
+        >
+          {canSort ? (
+            <DragHandle
+              label={`Reorder round ${index + 1}`}
+              {...sortable.handleProps(index)}
+            />
+          ) : null}
+          <div className="round-meta">
+            <div className="round-head">
+              <strong>
+                Round {index + 1}: {round.track_name} ({round.track_layout})
+              </strong>
+              {round.customized ? (
+                <span className="badge badge-custom">Custom</span>
+              ) : null}
+            </div>
+            <span className="muted">
+              {round.car_name} · {round.car_class}
+              {round.customized
+                ? ` · ${settingsSummary(roundSettings(campaign, round))}`
+                : ""}
+            </span>
+            <span className={unlockBadgeClass(round.unlock_state)}>
+              {unlockLabel(round.unlock_state)}
+            </span>
+          </div>
+          <div className="row-actions">
+            <button
+              className="btn btn-primary"
+              type="button"
+              onClick={() => onOpen(round.id)}
+            >
+              Open round
+            </button>
+          </div>
+        </div>
+      ))}
     </div>
   );
 }

@@ -619,6 +619,56 @@ button {
   background: linear-gradient(90deg, rgba(214, 31, 38, 0.04), transparent 45%);
 }
 
+.round-row.is-sortable {
+  grid-template-columns: auto 1fr auto;
+  align-items: start;
+}
+
+.round-drag-handle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.45rem;
+  min-height: 2.2rem;
+  margin-top: 0.1rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: grab;
+  letter-spacing: -0.14em;
+  user-select: none;
+  touch-action: none;
+  font-size: 1.05rem;
+  line-height: 0.65;
+}
+
+.round-drag-handle:active {
+  cursor: grabbing;
+}
+
+.round-drag-handle.is-disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.round-row.is-dragging {
+  opacity: 0.45;
+}
+
+.round-row.is-drop-target {
+  box-shadow: 0 0 0 2px var(--signal);
+}
+
+body.is-reordering {
+  cursor: grabbing;
+  user-select: none;
+}
+
+body.is-reordering * {
+  cursor: grabbing;
+}
+
 .round-meta,
 .campaign-meta {
   display: flex;

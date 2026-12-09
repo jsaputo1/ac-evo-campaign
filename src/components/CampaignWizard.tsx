@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
+import { moveItem } from "../lib/reorder";
+import { useSortable } from "../lib/useSortable";
 import type {
   CatalogCar,
   CatalogTrack,
@@ -8,10 +10,16 @@ import type {
   UpdateCampaignInput,
 } from "../types";
 import { CarPicker } from "./CarPicker";
+import { DragHandle } from "./DragHandle";
 import { TrackPicker } from "./TrackPicker";
+
+function clientKey() {
+  return crypto.randomUUID();
+}
 
 type RoundDraft = {
   id?: string;
+  key: string;
   track_id: string;
   car_id: string;
   customized?: boolean;
@@ -50,7 +58,7 @@ export function CampaignWizard({
   const [tracks, setTracks] = useState<CatalogTrack[]>([]);
   const [settings, setSettings] = useState(defaultSettings);
   const [rounds, setRounds] = useState<RoundDraft[]>([
-    { track_id: "", car_id: "" },
+    { key: clientKey(), track_id: "", car_id: "" },
   ]);
   const [randomCount, setRandomCount] = useState(5);
   const [error, setError] = useState<string | null>(null);
@@ -87,6 +95,7 @@ export function CampaignWizard({
             existing.length
               ? existing.map((r) => ({
                   id: r.id,
+                  key: r.id,
                   track_id: r.track_id,
                   car_id: r.car_id,
                   customized: Boolean(r.customized),
@@ -102,6 +111,7 @@ export function CampaignWizard({
                 }))
               : [
                   {
+                    key: clientKey(),
                     track_id: t[0]?.id ?? "",
                     car_id: c[0]?.id ?? "",
                   },
@@ -112,6 +122,7 @@ export function CampaignWizard({
           setSettings(defaultSettings);
           setRounds([
             {
+              key: clientKey(),
               track_id: t[0]?.id ?? "",
               car_id: c[0]?.id ?? "",
             },
@@ -127,6 +138,10 @@ export function CampaignWizard({
       cancelled = true;
     };
   }, [campaignId]);
+
+  const sortable = useSortable((from, to) => {
+    setRounds((prev) => moveItem(prev, from, to));
+  });
 
   function updateRound(index: number, patch: Partial<RoundDraft>) {
     setRounds((prev) =>
@@ -188,7 +203,7 @@ export function CampaignWizard({
     setError(null);
     try {
       const seeds = await api.randomizeRounds(randomCount);
-      setRounds(seeds);
+      setRounds(seeds.map((seed) => ({ ...seed, key: clientKey() })));
     } catch (e) {
       setError(String(e));
     }
@@ -389,8 +404,9 @@ export function CampaignWizard({
             <div>
               <h3 className="panel-title">Rounds</h3>
               <p className="panel-copy">
-                Each round is Practice + Qualifying + Race. Check Customize to
-                override laps, AI, or session times for that round.
+                Each round is Practice + Qualifying + Race. Drag the grip to
+                change order. Check Customize to override laps, AI, or session
+                times for that round.
                 {editing
                   ? " Removing a round deletes its recorded results."
                   : ""}
@@ -420,6 +436,7 @@ export function CampaignWizard({
                   setRounds((prev) => [
                     ...prev,
                     {
+                      key: clientKey(),
                       track_id: tracks[0]?.id ?? "",
                       car_id: cars[0]?.id ?? "",
                     },
@@ -434,9 +451,15 @@ export function CampaignWizard({
           <div className="list">
             {rounds.map((round, index) => (
               <div
-                className={`round-row${round.customized ? " is-custom" : ""}`}
-                key={round.id ?? `new-${index}`}
+                className={`round-row${round.customized ? " is-custom" : ""} ${sortable.itemClass(index)}`}
+                key={round.id ?? round.key}
+                {...sortable.itemProps(index)}
               >
+                <DragHandle
+                  label={`Reorder round ${index + 1}`}
+                  disabled={rounds.length === 1}
+                  {...(rounds.length === 1 ? {} : sortable.handleProps(index))}
+                />
                 <div className="round-meta" style={{ width: "100%" }}>
                   <div className="round-head">
                     <strong>Round {index + 1}</strong>
